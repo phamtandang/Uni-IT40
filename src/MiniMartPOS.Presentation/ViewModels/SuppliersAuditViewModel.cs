@@ -108,6 +108,10 @@ public sealed partial class SuppliersAuditViewModel : ObservableObject
     public async Task LoadAsync()
     {
         ErrorMessage = null;
+        if (!CanReadSuppliers && CanReadAuditLogs)
+        {
+            SelectedTabIndex = 1;
+        }
         if (CanReadSuppliers)
         {
             await LoadSuppliersAsync();

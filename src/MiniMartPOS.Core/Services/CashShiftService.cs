@@ -265,15 +265,49 @@ public sealed class CashShiftService : ICashShiftService
         var cashSales = orders.Where(o => o.PaymentMethod == PaymentMethod.CASH).Sum(o => o.TotalAmount);
         var nonCashSales = orders.Where(o => o.PaymentMethod != PaymentMethod.CASH).Sum(o => o.TotalAmount);
 
-        var cashRefunds = await db.OrderReturns.AsNoTracking()
+        var prevClosed = await db.CashShifts.AsNoTracking()
+            .Where(s => s.Id < shift.Id && s.Status == ShiftStatus.CLOSED)
+            .OrderByDescending(s => s.Id)
+            .Select(s => new { s.Id, s.ClosedAt })
+            .FirstOrDefaultAsync()
+            .ConfigureAwait(false);
+
+        var prevClosedId = prevClosed?.Id;
+        var prevClosedAtStr = prevClosed?.ClosedAt?.ToString("yyyy-MM-dd HH:mm:ss");
+
+        var candidateRefunds = await db.OrderReturns.AsNoTracking()
             .Where(r => r.RefundMethod == PaymentMethod.CASH &&
                         ((r.Order != null && r.Order.CashShiftId == shift.Id) ||
                          string.Compare(r.CreatedAt, shift.OpenedAt) >= 0))
-            .Select(r => r.RefundAmount)
+            .Select(r => new
+            {
+                r.RefundAmount,
+                r.CreatedAt,
+                OrderShiftId = r.Order != null ? r.Order.CashShiftId : null
+            })
             .ToListAsync()
             .ConfigureAwait(false);
 
-        return (cashSales, nonCashSales, cashRefunds.Sum(), orders.Count);
+        decimal cashRefundTotal = 0m;
+        foreach (var r in candidateRefunds)
+        {
+            if (r.OrderShiftId == shift.Id)
+            {
+                cashRefundTotal += r.RefundAmount;
+                continue;
+            }
+            // Exclude refunds already settled inside the previous closed shift (including same-second shift handover)
+            if (prevClosedId.HasValue &&
+                r.OrderShiftId == prevClosedId.Value &&
+                prevClosedAtStr is not null &&
+                string.Compare(r.CreatedAt, prevClosedAtStr, StringComparison.Ordinal) <= 0)
+            {
+                continue;
+            }
+            cashRefundTotal += r.RefundAmount;
+        }
+
+        return (cashSales, nonCashSales, cashRefundTotal, orders.Count);
     }
 
     private static CashShiftDto ToDto(

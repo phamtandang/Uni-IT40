@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MiniMartPOS.Core.Config;
@@ -89,6 +90,7 @@ public sealed partial class PosViewModel : ObservableObject
     private readonly SessionContext _session;
 
     private List<ProductDto> _allProducts = [];
+    private bool _isClampingPoints;
     public StoreInfo CurrentStoreInfo { get; private set; } = StoreConfig.Default;
 
     [ObservableProperty]
@@ -451,7 +453,7 @@ public sealed partial class PosViewModel : ObservableObject
     [RelayCommand]
     private void AddQuickCash(string amountStr)
     {
-        if (decimal.TryParse(amountStr, out var denom))
+        if (decimal.TryParse(amountStr, NumberStyles.Number, CultureInfo.InvariantCulture, out var denom))
         {
             SelectedPaymentMethod = PaymentMethod.CASH;
             AmountPaid = denom;
@@ -528,6 +530,23 @@ public sealed partial class PosViewModel : ObservableObject
 
     private void NotifyTotals()
     {
+        if (!_isClampingPoints)
+        {
+            var clamped = Math.Clamp(PointsToRedeem, 0, MaxRedeemablePoints);
+            if (clamped != PointsToRedeem)
+            {
+                _isClampingPoints = true;
+                try
+                {
+                    PointsToRedeem = clamped;
+                }
+                finally
+                {
+                    _isClampingPoints = false;
+                }
+            }
+        }
+
         OnPropertyChanged(nameof(Subtotal));
         OnPropertyChanged(nameof(PointsDiscountAmount));
         OnPropertyChanged(nameof(MaxRedeemablePoints));

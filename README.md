@@ -21,7 +21,7 @@ Uni-IT40/
 │   ├── 01-nghien-cuu-va-ke-hoach.md             # Mục 2.1.1 – 2.1.4 (Khảo sát, Phân công rAI/DT & Kế hoạch 8 tuần)
 │   ├── 02-yeu-cau-va-phan-tich.md               # Pha R > A toàn hệ thống (FR01–07, NFR01–06, UC01–10, Domain Model 24 thực thể)
 │   ├── 03-thiet-ke-he-thong.md                  # Pha D tổng quan & chỉ mục hồ sơ thiết kế
-│   ├── 04-kiem-thu-va-chat-luong.md             # Pha T (Test Plan, RTM, TC01–TC69, 61/61 xUnit, ISO/IEC 25010:2011)
+│   ├── 04-kiem-thu-va-chat-luong.md             # Pha T (Test Plan, RTM, TC01–TC71, 63/63 xUnit, ISO/IEC 25010:2011)
 │   ├── thiet-ke/                                # Bộ hồ sơ thiết kế kiến trúc & biểu đồ chuyên sâu
 │   │   ├── images/                              # 22 sơ đồ ByteByteGo 2x Retina (.png + .svg)
 │   │   ├── screenshots/                         # 15 ảnh chụp Desktop App thật (.NET 10 Avalonia)
@@ -66,7 +66,7 @@ Uni-IT40/
     │   ├── Windows/                             # LoginWindow, MainWindow, ReceiptWindow (live QRCoder + xuất PNG), ChangePasswordWindow
     │   ├── Views/                               # 9 màn hình nghiệp vụ thật kết nối Presentation + Core + SQLite (100% parity WPF)
     │   └── ViewModels/                          # ReceiptViewModel đặc thù Avalonia (Skia Bitmap .Dispose()) & --capture-screenshots (15 ảnh)
-    └── MiniMartPOS.Tests/                       # Bộ kiểm thử tích hợp & ViewModel xUnit trên SQLite :memory: (net10.0 — 8 lớp, 61 tests)
+    └── MiniMartPOS.Tests/                       # Bộ kiểm thử tích hợp & ViewModel xUnit trên SQLite :memory: (net10.0 — 8 lớp, 63 tests)
 ```
 
 ---
@@ -118,11 +118,15 @@ dotnet run --project MiniMartPOS.Desktop/MiniMartPOS.Desktop.csproj -- --capture
 cd src
 dotnet test MiniMartPOS.Tests/MiniMartPOS.Tests.csproj --verbosity normal
 ```
-Chạy toàn bộ **61 tests (`[Fact]`)** tự động `xUnit` trên CSDL SQLite `:memory:` cô lập (sử dụng `IDbContextFactory<MiniMartDbContext>`) và kiểm thử `MiniMartPOS.Presentation` ViewModels qua **8 lớp kiểm thử**: `AuthTests.cs` (13), `CategoryTests.cs` (2), `CustomerAndSettingsTests.cs` (4), `ProductTests.cs` (4), `OrderTests.cs` (8), `InventoryAndReportTests.cs` (10), `Wave4RetailTests.cs` (10), `PresentationViewModelTests.cs` (10), bao phủ đầy đủ **`TC01–TC69`** (`0 Error(s), 0 Warning(s)`).
+Chạy toàn bộ **63 tests (`[Fact]`)** tự động `xUnit` trên CSDL SQLite `:memory:` cô lập (sử dụng `IDbContextFactory<MiniMartDbContext>`) và kiểm thử `MiniMartPOS.Presentation` ViewModels qua **8 lớp kiểm thử**: `AuthTests.cs` (13), `CategoryTests.cs` (2), `CustomerAndSettingsTests.cs` (4), `ProductTests.cs` (4), `OrderTests.cs` (8), `InventoryAndReportTests.cs` (10), `Wave4RetailTests.cs` (11), `PresentationViewModelTests.cs` (11), bao phủ đầy đủ **`TC01–TC71`** (`0 Error(s), 0 Warning(s)`).
 
 ---
 
 ## 5. Quản lý mã nguồn Git & Đóng gói nộp bài cuối kỳ
 
-- **Quản lý mã nguồn Git (Repository `Uni-IT40`):** Toàn bộ mã nguồn `.NET 10` (`src/` — 5 projects) và `README.md` được kiểm soát phiên bản sạch trên nhánh `main` (bỏ qua `bin/`, `obj/`, `src/data/*.db*`, `exports/`, `backups/`, `receipts/`).
-- **Hồ sơ báo cáo & biểu mẫu (`docs/`):** Bao gồm báo cáo tổng hợp `BAO-CAO-TONG-HOP-MINIMARTPOS.md/.docx`, bộ tài liệu thiết kế, 22 sơ đồ ByteByteGo, 15 ảnh chụp Desktop thật và bộ biểu mẫu `BM01–BM07`.
+- **Kho mã nguồn GitHub công khai:** [https://github.com/phamtandang/Uni-IT40](https://github.com/phamtandang/Uni-IT40) (nhánh `main`) lưu trữ toàn bộ mã nguồn `.NET 10` **5 projects** (`src/`) và `README.md` qua chuỗi commit sạch:
+  - `2fe4c00` — `chore: configure .NET 10 gitignore (exclude docs) and README`
+  - `329c168` — `feat: implement MiniMartPOS .NET 10 (Core, WPF, Avalonia Desktop, xUnit tests)`
+  - `8be5e4f` — `feat: implement Wave 3 HKD features (StoreSettings, BM02 PO, COGS, CRUD, WAL backup & expanded tests)`
+  - `f4d248f` — `feat: implement Wave 4 retail ERP features (FEFO batches, CashShift, returns, multi-unit, shared Presentation & 61 tests)`
+- **Hồ sơ báo cáo & biểu mẫu (`docs/` — bàn giao cục bộ):** Thư mục `docs/` được loại trừ khỏi GitHub công khai qua `.gitignore` (cùng `bin/`, `obj/`, `src/data/*.db*`, `exports/`, `backups/`, `receipts/`) và được đóng gói bàn giao cục bộ gồm: báo cáo tổng hợp `BAO-CAO-TONG-HOP-MINIMARTPOS.md/.docx` (**42 ảnh nhúng**), bộ tài liệu `01–04` & `thiet-ke/01–06`, **22 sơ đồ ByteByteGo**, **15 ảnh chụp Desktop thật** và bộ biểu mẫu `BM01–BM07`.

@@ -477,7 +477,7 @@ public static class DocumentExportHelper
         </html>
         """;
 
-    private static string E(string value) => WebUtility.HtmlEncode(value);
+    private static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
 
     private static string FmtQty(decimal qty) =>
         qty.ToString("0.###", ViCulture);
@@ -485,9 +485,9 @@ public static class DocumentExportHelper
     private static string FmtVnd(decimal amount) =>
         $"{string.Format(ViCulture, "{0:N0}", Math.Round(amount, 0, MidpointRounding.AwayFromZero))} đ";
 
-    private static string Csv(string value)
+    private static string Csv(string? value)
     {
-        var escaped = value.Replace("\"", "\"\"");
+        var escaped = (value ?? string.Empty).Replace("\"", "\"\"");
         return $"\"{escaped}\"";
     }
 

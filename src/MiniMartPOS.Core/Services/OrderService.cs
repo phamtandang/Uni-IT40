@@ -622,7 +622,7 @@ public sealed class OrderService : IOrderService
             db.OrderReturns.Add(orderReturn);
             await db.SaveChangesAsync().ConfigureAwait(false);
 
-            // Claw back proportional earned points
+            // Claw back proportional earned points cumulatively across sequential partial returns
             if (order.CustomerId.HasValue && order.PointsEarned > 0 && order.TotalAmount > 0m && refundAmount > 0m)
             {
                 var customer = await db.Customers
@@ -630,8 +630,17 @@ public sealed class OrderService : IOrderService
                     .ConfigureAwait(false);
                 if (customer is not null)
                 {
-                    var proportionalPoints = (int)Math.Floor(order.PointsEarned * (refundAmount / order.TotalAmount));
-                    var clawBack = Math.Min(customer.Points, Math.Min(order.PointsEarned, proportionalPoints));
+                    var alreadyClawedBack = await db.PointTransactions.AsNoTracking()
+                        .Where(t => t.OrderId == order.Id && t.Type == PointTransactionType.REFUND_EARN)
+                        .Select(t => -t.PointsDelta)
+                        .ToListAsync()
+                        .ConfigureAwait(false);
+                    var totalAlreadyClawedBack = alreadyClawedBack.Sum();
+                    var cumulativeRefund = Math.Min(order.TotalAmount, previouslyRefunded + refundAmount);
+                    var targetCumulativeClawBack = Math.Min(
+                        order.PointsEarned,
+                        (int)Math.Floor(order.PointsEarned * (cumulativeRefund / order.TotalAmount)));
+                    var clawBack = Math.Min(customer.Points, Math.Max(0, targetCumulativeClawBack - totalAlreadyClawedBack));
                     if (clawBack > 0)
                     {
                         customer.Points -= clawBack;

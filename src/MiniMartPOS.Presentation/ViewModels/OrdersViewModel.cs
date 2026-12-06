@@ -17,6 +17,7 @@ public sealed partial class OrdersViewModel : ObservableObject
     private readonly SessionContext _session;
 
     private const int PageSize = 20;
+    private int _returnLoadVersion;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -165,21 +166,26 @@ public sealed partial class OrdersViewModel : ObservableObject
 
     private async Task LoadSelectedOrderReturnsAsync()
     {
-        SelectedOrderReturns.Clear();
-        if (SelectedOrder is null)
+        var version = Interlocked.Increment(ref _returnLoadVersion);
+        var orderId = SelectedOrder?.Id;
+        if (!orderId.HasValue)
         {
+            SelectedOrderReturns.Clear();
             OnPropertyChanged(nameof(HasOrderReturns));
             return;
         }
 
         try
         {
-            var returns = await _orderService.GetOrderReturnsAsync(orderId: SelectedOrder.Id);
+            var returns = await _orderService.GetOrderReturnsAsync(orderId: orderId.Value);
+            if (version != Volatile.Read(ref _returnLoadVersion)) return;
+            SelectedOrderReturns.Clear();
             foreach (var r in returns) SelectedOrderReturns.Add(r);
         }
         catch (Exception)
         {
-            // Non-blocking return history fetch
+            if (version != Volatile.Read(ref _returnLoadVersion)) return;
+            SelectedOrderReturns.Clear();
         }
         OnPropertyChanged(nameof(HasOrderReturns));
     }

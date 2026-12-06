@@ -410,4 +410,43 @@ public sealed class Wave4RetailTests
             PasswordHasher.Iterations = prev;
         }
     }
+
+    [Fact]
+    public async Task TC70_SequentialPartialReturnsCumulativeClawback_AndSameSecondShiftHandoverNoDoubleCount()
+    {
+        await using var ctx = new TestContext();
+        await ctx.Auth.LoginAsync("admin", "admin123");
+
+        var lavie = await ctx.Products.FindByBarcodeOrSkuAsync("DU001"); // 5,000 VND
+        var cust = Assert.Single(await ctx.Customers.GetCustomersAsync("0987654321"));
+        var startPoints = cust.Points;
+
+        // Open Shift 1, buy 3 Lavie (15,000 VND -> earns 1 point)
+        var shift1 = await ctx.Shifts.OpenShiftAsync(new OpenShiftRequest(1_000_000m, "Ca 1"));
+        var order = await ctx.Orders.CreateOrderAsync(new CreateOrderRequest(
+            cust.Id, 0m, PaymentMethod.CASH, 20_000m, "Mua 3 chai", [new(lavie.Id, 3m)]));
+        Assert.Equal(1, order.PointsEarned);
+
+        var itemId = order.Order.Items[0].Id;
+        // Return 1 chai (5k / 15k -> 0 pt), 1 chai (10k / 15k -> 0 pt), 1 chai (15k / 15k -> cumulative 1 pt clawed back)
+        await ctx.Orders.CreatePartialReturnAsync(new CreateOrderReturnRequest(order.Order.Id, PaymentMethod.CASH, "Trả lần 1", [new(itemId, 1m)]));
+        await ctx.Orders.CreatePartialReturnAsync(new CreateOrderReturnRequest(order.Order.Id, PaymentMethod.CASH, "Trả lần 2", [new(itemId, 1m)]));
+        await ctx.Orders.CreatePartialReturnAsync(new CreateOrderReturnRequest(order.Order.Id, PaymentMethod.CASH, "Trả lần 3", [new(itemId, 1m)]));
+
+        var afterCust = Assert.Single(await ctx.Customers.GetCustomersAsync("0987654321"));
+        Assert.Equal(startPoints, afterCust.Points);
+
+        // Close Shift 1 (ExpectedCash = 1,000,000 + 15,000 - 15,000 = 1,000,000)
+        var closed1 = await ctx.Shifts.CloseShiftAsync(new CloseShiftRequest(1_000_000m, "Chốt ca 1", shift1.Id));
+        Assert.Equal(15_000m, closed1.TotalCashRefunds);
+        Assert.Equal(1_000_000m, closed1.ExpectedCash);
+
+        // Immediately open Shift 2 (potentially same second): must NOT double-count Shift 1's cash refunds
+        var shift2 = await ctx.Shifts.OpenShiftAsync(new OpenShiftRequest(500_000m, "Ca 2"));
+        var live2 = await ctx.Shifts.GetCurrentOpenShiftAsync();
+        Assert.NotNull(live2);
+        Assert.Equal(0m, live2!.TotalCashRefunds);
+        Assert.Equal(500_000m, live2.ExpectedCash);
+        await ctx.Shifts.CloseShiftAsync(new CloseShiftRequest(500_000m, "Chốt ca 2", shift2.Id));
+    }
 }

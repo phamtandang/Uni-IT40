@@ -195,8 +195,21 @@ public sealed partial class DashboardViewModel : ObservableObject
                 storeInfo = StoreConfig.Default;
             }
 
-            var orders = await _orderService.GetOrdersAsync(OrderStatus.COMPLETED, null, fromDate, toDate, page: 1, pageSize: 200);
-            var returns = await _orderService.GetOrderReturnsAsync(null, fromDate, toDate, page: 1, pageSize: 200);
+            var orders = new List<OrderDto>();
+            for (var page = 1; ; page++)
+            {
+                var batch = await _orderService.GetOrdersAsync(OrderStatus.COMPLETED, null, fromDate, toDate, page: page, pageSize: 200);
+                orders.AddRange(batch);
+                if (batch.Count < 200) break;
+            }
+
+            var returns = new List<OrderReturnDto>();
+            for (var page = 1; ; page++)
+            {
+                var batch = await _orderService.GetOrderReturnsAsync(null, fromDate, toDate, page: page, pageSize: 200);
+                returns.AddRange(batch);
+                if (batch.Count < 200) break;
+            }
 
             var html = DocumentExportHelper.ExportHkdRevenueBookHtml(orders, returns, fromDate, toDate, storeInfo);
             var csv = DocumentExportHelper.ExportHkdRevenueBookCsv(orders, returns);

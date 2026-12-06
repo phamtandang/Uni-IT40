@@ -237,4 +237,37 @@ public sealed class PresentationViewModelTests
         Assert.True(vm.PasswordChanged);
         Assert.Null(vm.ErrorMessage);
     }
+
+    [Fact]
+    public async Task TC71_PosViewModelClampsPointsOnSubtotalShrink_AndOrdersViewModelAvoidsDuplicateReturns()
+    {
+        await using var ctx = new TestContext();
+        await ctx.Auth.LoginAsync("admin", "admin123");
+
+        // 1. PosViewModel clamps PointsToRedeem when discount rises / subtotal shrinks
+        var posVm = new PosViewModel(ctx.Products, ctx.Categories, ctx.Customers, ctx.Orders, ctx.StoreSettings, ctx.Session);
+        await posVm.LoadAsync();
+        var prod = posVm.FilteredProducts.First(p => p.Sku == "DU001"); // 5,000 VND
+        posVm.SelectedCustomer = posVm.Customers.First(c => c.Phone == "0987654321"); // 120 pts
+        posVm.AddToCart(prod);
+        posVm.AddToCart(prod); // Subtotal = 10,000 -> MaxRedeemablePoints = 10
+        posVm.PointsToRedeem = 10;
+        Assert.Equal(10, posVm.PointsToRedeem);
+
+        posVm.DiscountAmount = 6_000m; // Remaining payable = 4,000 -> MaxRedeemablePoints = 4
+        Assert.Equal(4, posVm.PointsToRedeem);
+        Assert.Equal(0m, posVm.TotalAmount);
+
+        // 2. OrdersViewModel concurrent loads never duplicate SelectedOrderReturns
+        var order = await ctx.Orders.CreateOrderAsync(new CreateOrderRequest(
+            null, 0m, PaymentMethod.CASH, 20_000m, "Test return list", [new(prod.Id, 2m)]));
+        await ctx.Orders.CreatePartialReturnAsync(new CreateOrderReturnRequest(
+            order.Order.Id, PaymentMethod.CASH, "Trả 1 chai", [new(order.Order.Items[0].Id, 1m)]));
+
+        var ordersVm = new OrdersViewModel(ctx.Orders, ctx.StoreSettings, ctx.Session);
+        await ordersVm.LoadAsync();
+        ordersVm.SelectedOrder = ordersVm.Orders.First(o => o.Id == order.Order.Id);
+        await ordersVm.LoadAsync();
+        Assert.Single(ordersVm.SelectedOrderReturns);
+    }
 }
