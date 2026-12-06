@@ -1,0 +1,67 @@
+<Window x:Class="MiniMartPOS.Wpf.Windows.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Đăng nhập — MiniMartPOS"
+        Width="440" Height="540"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Background="#F1F5F9">
+    <Grid Margin="24">
+        <Border Style="{StaticResource CardBorder}" Padding="26" VerticalAlignment="Center">
+            <StackPanel>
+                <Border Background="#ECFDF5" CornerRadius="10" Padding="14,10" Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="MINIMART POS (.NET 10)" FontSize="18" FontWeight="Bold" Foreground="#065F46" HorizontalAlignment="Center" />
+                        <TextBlock Text="Hộ Kinh Doanh (HKD) · 2K-MiniShop and Food" FontSize="12" Foreground="#047857" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Tên đăng nhập" FontWeight="SemiBold" Margin="0,0,0,4" />
+                <TextBox x:Name="UsernameBox"
+                         Style="{StaticResource ModernTextBox}"
+                         Text="{Binding Username, UpdateSourceTrigger=PropertyChanged}"
+                         Margin="0,0,0,12" />
+
+                <TextBlock Text="Mật khẩu" FontWeight="SemiBold" Margin="0,0,0,4" />
+                <PasswordBox x:Name="PwdBox"
+                             Height="34"
+                             Padding="10,6"
+                             VerticalContentAlignment="Center"
+                             BorderBrush="#CBD5E1"
+                             BorderThickness="1"
+                             PasswordChanged="PwdBox_OnPasswordChanged"
+                             KeyDown="PwdBox_OnKeyDown"
+                             Margin="0,0,0,14" />
+
+                <Border Background="#FEF2F2"
+                        BorderBrush="#FECACA"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="10,8"
+                        Margin="0,0,0,12"
+                        Visibility="{Binding ErrorMessage, Converter={StaticResource NullToVisibilityConverter}}">
+                    <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" TextWrapping="Wrap" FontSize="12.5" />
+                </Border>
+
+                <Button Content="Đăng nhập hệ thống"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding LoginCommand}"
+                        IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBoolConverter}}"
+                        Height="38"
+                        FontSize="14" />
+
+                <Separator Margin="0,18,0,12" />
+
+                <TextBlock Text="Tài khoản demo nhanh (mỗi vai trò):" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,8" />
+                <UniformGrid Columns="3">
+                    <Button Content="Quản lý" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0"
+                            Command="{Binding FillDemoCommand}" CommandParameter="ADMIN" Click="DemoButton_Click" />
+                    <Button Content="Thu ngân" Style="{StaticResource SecondaryButton}" Margin="2,0,2,0"
+                            Command="{Binding FillDemoCommand}" CommandParameter="CASHIER" Click="DemoButton_Click" />
+                    <Button Content="Thủ kho" Style="{StaticResource SecondaryButton}" Margin="4,0,0,0"
+                            Command="{Binding FillDemoCommand}" CommandParameter="WAREHOUSE" Click="DemoButton_Click" />
+                </UniformGrid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

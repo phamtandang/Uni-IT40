@@ -1,0 +1,114 @@
+<UserControl x:Class="MiniMartPOS.Wpf.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <DockPanel Margin="0,0,0,14">
+                <TextBlock Text="Báo cáo Doanh thu &amp; Cảnh báo Tồn kho" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
+                <Button Content="Làm mới dữ liệu" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Command="{Binding LoadCommand}" />
+            </DockPanel>
+
+            <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,12"
+                    Visibility="{Binding ErrorMessage, Converter={StaticResource NullToVisibilityConverter}}">
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" TextWrapping="Wrap" FontSize="12.5" />
+            </Border>
+
+            <!-- KPI Cards -->
+            <UniformGrid Columns="4" Margin="0,0,0,16">
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="Doanh thu hôm nay" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding TodayRevenue, Converter={StaticResource CurrencyVndConverter}}" FontSize="20" FontWeight="Bold" Foreground="#059669" Margin="0,6,0,2" />
+                        <TextBlock Text="{Binding TodayOrdersCount, StringFormat='{}{0} hóa đơn hoàn tất'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Margin="5,0,5,0">
+                    <StackPanel>
+                        <TextBlock Text="Tổng doanh thu" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding OverallRevenue, Converter={StaticResource CurrencyVndConverter}}" FontSize="20" FontWeight="Bold" Foreground="#0284C7" Margin="0,6,0,2" />
+                        <TextBlock Text="{Binding OverallOrdersCount, StringFormat='Tổng {0} hóa đơn'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Margin="5,0,5,0">
+                    <StackPanel>
+                        <TextBlock Text="Giá trị đơn trung bình" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding AvgOrderValue, Converter={StaticResource CurrencyVndConverter}}" FontSize="20" FontWeight="Bold" Foreground="#7C3AED" Margin="0,6,0,2" />
+                        <TextBlock Text="Không gồm thuế GTGT (HKD)" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Margin="10,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Sản phẩm sắp hết (BM02)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding LowStockCount, StringFormat='{}{0} mặt hàng'}" FontSize="20" FontWeight="Bold" Foreground="#DC2626" Margin="0,6,0,2" />
+                        <TextBlock Text="{Binding TotalActiveProducts, StringFormat='Trên tổng {0} SP đang bán'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Payment Breakdown -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Cơ cấu Doanh thu theo Phương thức thanh toán" FontSize="14" FontWeight="Bold" Margin="0,0,0,10" />
+                    <ItemsControl ItemsSource="{Binding PaymentBreakdown}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,8,0">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding PaymentMethod, Converter={StaticResource PaymentMethodViConverter}}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding TotalAmount, Converter={StaticResource CurrencyVndConverter}}" FontWeight="Bold" FontSize="15" Foreground="#047857" Margin="0,4,0,2" />
+                                        <TextBlock Text="{Binding OrdersCount, StringFormat='{}{0} đơn'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Top 5 + Low Stock -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Top 5 Sản phẩm bán chạy" FontSize="14" FontWeight="Bold" Margin="0,0,0,10" />
+                        <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding TopProducts}" Height="240">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="75" />
+                                <DataGridTextColumn Header="Tên sản phẩm" Binding="{Binding ProductName}" Width="*" />
+                                <DataGridTextColumn Header="Đã bán" Binding="{Binding TotalQty}" Width="65" />
+                                <DataGridTextColumn Header="Doanh thu" Binding="{Binding TotalRevenue, Converter={StaticResource CurrencyVndConverter}}" Width="110" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+                    <StackPanel>
+                        <TextBlock Text="Danh sách Đề nghị nhập hàng (BM02 — Tồn &lt;= Min)" FontSize="14" FontWeight="Bold" Foreground="#B91C1C" Margin="0,0,0,10" />
+                        <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding LowStockProducts}" Height="240">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="75" />
+                                <DataGridTextColumn Header="Tên sản phẩm" Binding="{Binding Name}" Width="*" />
+                                <DataGridTextColumn Header="Tồn" Binding="{Binding StockQty}" Width="55" />
+                                <DataGridTextColumn Header="Min" Binding="{Binding MinStock}" Width="55" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

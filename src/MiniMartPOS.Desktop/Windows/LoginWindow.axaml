@@ -1,0 +1,74 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+        x:Class="MiniMartPOS.Desktop.Windows.LoginWindow"
+        x:DataType="vm:LoginViewModel"
+        Title="Đăng nhập — MiniMartPOS (.NET 10 Desktop)"
+        Width="600" Height="630"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen"
+        Background="#F1F5F9">
+  <Grid Margin="28" VerticalAlignment="Center">
+    <Border Classes="card" Padding="28">
+      <StackPanel Spacing="14">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Border Background="#059669" CornerRadius="10" Width="40" Height="40">
+            <TextBlock Text="2K" Foreground="White" FontWeight="Bold" FontSize="15"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="2K-MINISHOP AND FOOD (.NET 10)" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
+            <TextBlock Text="Hộ Kinh Doanh (HKD) · 48 Hồ Biểu Chánh, Hòa Cường, Đà Nẵng"
+                       FontSize="12" Foreground="#64748B" />
+          </StackPanel>
+        </StackPanel>
+
+        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10">
+          <TextBlock Text="Xác thực PBKDF2-SHA256 · Kiểm soát 5 trạng thái User &amp; Khóa tự động sau 5 lần sai"
+                     FontSize="11.5" Foreground="#475569" TextWrapping="Wrap" />
+        </Border>
+
+        <StackPanel Spacing="6">
+          <TextBlock Text="Tên đăng nhập" FontSize="13" FontWeight="SemiBold" Foreground="#334155" />
+          <TextBox Text="{Binding Username}" Watermark="Nhập tên đăng nhập (vd: admin, thungan1, thukho1)..." />
+        </StackPanel>
+
+        <StackPanel Spacing="6">
+          <TextBlock Text="Mật khẩu" FontSize="13" FontWeight="SemiBold" Foreground="#334155" />
+          <TextBox x:Name="PwdBox" Text="{Binding Password}" PasswordChar="●"
+                   Watermark="Nhập mật khẩu..." KeyDown="PwdBox_OnKeyDown" />
+        </StackPanel>
+
+        <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="8" Padding="12">
+          <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" FontSize="12.5"
+                     FontWeight="Medium" TextWrapping="Wrap" />
+        </Border>
+
+        <Button Classes="primary" Content="Đăng nhập hệ thống"
+                Command="{Binding LoginCommand}"
+                IsEnabled="{Binding !IsBusy}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Center"
+                Padding="14,11" FontSize="14" />
+
+        <Border BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Chọn nhanh tài khoản mẫu (Demo RBAC + RACI):" FontSize="12" Foreground="#64748B" />
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+              <Button Grid.Column="0" Classes="secondary" Content="Quản lý (admin)"
+                      Command="{Binding FillDemoCommand}" CommandParameter="ADMIN"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="12" />
+              <Button Grid.Column="1" Classes="secondary" Content="Thu ngân (thungan1)"
+                      Command="{Binding FillDemoCommand}" CommandParameter="CASHIER"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="12" />
+              <Button Grid.Column="2" Classes="secondary" Content="Thủ kho (thukho1)"
+                      Command="{Binding FillDemoCommand}" CommandParameter="WAREHOUSE"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" FontSize="12" />
+            </Grid>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

@@ -1,0 +1,117 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+        xmlns:views="clr-namespace:MiniMartPOS.Desktop.Views"
+        x:Class="MiniMartPOS.Desktop.Windows.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Title="MiniMartPOS — 2K-MiniShop and Food (Hộ Kinh Doanh · Đà Nẵng)"
+        Width="1360" Height="840"
+        MinWidth="1060" MinHeight="680"
+        WindowStartupLocation="CenterScreen"
+        Background="#F1F5F9">
+  <Window.DataTemplates>
+    <DataTemplate DataType="vm:PosViewModel">
+      <views:PosView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:OrdersViewModel">
+      <views:OrdersView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ProductsViewModel">
+      <views:ProductsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:InventoryViewModel">
+      <views:InventoryView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:DashboardViewModel">
+      <views:DashboardView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:UsersViewModel">
+      <views:UsersView />
+    </DataTemplate>
+  </Window.DataTemplates>
+
+  <Grid ColumnDefinitions="244,*">
+    <!-- Left Sidebar -->
+    <Border Grid.Column="0" Background="#0F172A">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Row="0" Margin="20,22,20,18">
+          <TextBlock Text="2K-MiniShop &amp; Food" FontSize="18" FontWeight="Bold" Foreground="#34D399" />
+          <TextBlock Text="HKD · 48 Hồ Biểu Chánh, Đà Nẵng" FontSize="11" Foreground="#94A3B8" Margin="0,3,0,0" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Margin="12,0">
+          <Button Classes="nav"
+                  Classes.active="{Binding IsDashboardActive}"
+                  Content="Tổng quan &amp; Thống kê"
+                  IsVisible="{Binding CanAccessDashboard}"
+                  Command="{Binding NavigateCommand}"
+                  CommandParameter="{x:Static vm:NavSection.Dashboard}" />
+          <Button Classes="nav"
+                  Classes.active="{Binding IsPosActive}"
+                  Content="Bán hàng tại quầy (POS)"
+                  IsVisible="{Binding CanAccessPos}"
+                  Command="{Binding NavigateCommand}"
+                  CommandParameter="{x:Static vm:NavSection.Pos}" />
+          <Button Classes="nav"
+                  Classes.active="{Binding IsOrdersActive}"
+                  Content="Hóa đơn bán hàng (BM01)"
+                  IsVisible="{Binding CanAccessOrders}"
+                  Command="{Binding NavigateCommand}"
+                  CommandParameter="{x:Static vm:NavSection.Orders}" />
+          <Button Classes="nav"
+                  Classes.active="{Binding IsProductsActive}"
+                  Content="Hàng hóa &amp; Danh mục"
+                  IsVisible="{Binding CanAccessProducts}"
+                  Command="{Binding NavigateCommand}"
+                  CommandParameter="{x:Static vm:NavSection.Products}" />
+          <Button Classes="nav"
+                  Classes.active="{Binding IsInventoryActive}"
+                  Content="Nghiệp vụ Kho (BM03–05)"
+                  IsVisible="{Binding CanAccessInventory}"
+                  Command="{Binding NavigateCommand}"
+                  CommandParameter="{x:Static vm:NavSection.Inventory}" />
+          <Button Classes="nav"
+                  Classes.active="{Binding IsUsersActive}"
+                  Content="Nhân sự &amp; Quyền RACI"
+                  IsVisible="{Binding CanAccessUsers}"
+                  Command="{Binding NavigateCommand}"
+                  CommandParameter="{x:Static vm:NavSection.Users}" />
+        </StackPanel>
+
+        <Border Grid.Row="2" Background="#1E293B" Margin="12" Padding="14" CornerRadius="10">
+          <StackPanel Spacing="6">
+            <TextBlock Text="{Binding CurrentUser.FullName}" Foreground="White" FontWeight="SemiBold"
+                       FontSize="13" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding CurrentUser.Role, Converter={StaticResource RoleViConv}}"
+                       Foreground="#34D399" FontSize="12" />
+            <Button Content="Đổi mật khẩu"
+                    Command="{Binding ChangePasswordCommand}"
+                    Background="#0F766E" Foreground="White" BorderThickness="0"
+                    CornerRadius="6" Padding="10,7" Margin="0,4,0,0"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Cursor="Hand" />
+            <Button Content="Đăng xuất"
+                    Command="{Binding LogoutCommand}"
+                    Background="#334155" Foreground="White" BorderThickness="0"
+                    CornerRadius="6" Padding="10,7"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                    Cursor="Hand" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- Main Content -->
+    <Grid Grid.Column="1" RowDefinitions="58,*">
+      <Border Grid.Row="0" Background="White" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="24,0">
+        <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+          <TextBlock Grid.Column="0" Text="{Binding PageTitle}" FontSize="18" FontWeight="Bold" Foreground="#0F172A" />
+          <TextBlock Grid.Column="1" Text="Không gồm thuế GTGT (HKD) · SQLite WAL + ACID · RACI Active"
+                     FontSize="12" Foreground="#64748B" VerticalAlignment="Center" />
+        </Grid>
+      </Border>
+
+      <ContentControl Grid.Row="1" Content="{Binding CurrentViewModel}" Margin="20" />
+    </Grid>
+  </Grid>
+</Window>

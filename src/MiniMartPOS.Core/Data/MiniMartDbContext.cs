@@ -1,0 +1,359 @@
+using System.Data;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using MiniMartPOS.Core.Entities;
+
+namespace MiniMartPOS.Core.Data;
+
+public sealed class MiniMartDbContext : DbContext
+{
+    public MiniMartDbContext(DbContextOptions<MiniMartDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<User> Users => Set<User>();
+    public DbSet<UserFunctionRaci> UserFunctionRacis => Set<UserFunctionRaci>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<StockReceipt> StockReceipts => Set<StockReceipt>();
+    public DbSet<StockReceiptItem> StockReceiptItems => Set<StockReceiptItem>();
+    public DbSet<StockCheck> StockChecks => Set<StockCheck>();
+    public DbSet<StockCheckItem> StockCheckItems => Set<StockCheckItem>();
+    public DbSet<StockIssue> StockIssues => Set<StockIssue>();
+    public DbSet<StockIssueItem> StockIssueItems => Set<StockIssueItem>();
+
+    public async Task<T> ExecuteInImmediateTransactionAsync<T>(Func<Task<T>> action)
+    {
+        var conn = Database.GetDbConnection();
+        var shouldClose = conn.State != ConnectionState.Open;
+        if (shouldClose)
+        {
+            await Database.OpenConnectionAsync().ConfigureAwait(false);
+        }
+
+        try
+        {
+            var sqliteConn = (SqliteConnection)conn;
+            await using var tx = sqliteConn.BeginTransaction(deferred: false);
+            await Database.UseTransactionAsync(tx).ConfigureAwait(false);
+            try
+            {
+                var result = await action().ConfigureAwait(false);
+                await tx.CommitAsync().ConfigureAwait(false);
+                return result;
+            }
+            catch
+            {
+                await tx.RollbackAsync().ConfigureAwait(false);
+                throw;
+            }
+            finally
+            {
+                await Database.UseTransactionAsync(null).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            if (shouldClose)
+            {
+                await Database.CloseConnectionAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        var vndConverter = new ValueConverter<decimal, long>(
+            v => (long)Math.Round(v, 0, MidpointRounding.AwayFromZero),
+            v => v);
+
+        modelBuilder.Entity<User>(e =>
+        {
+            e.ToTable("users", t =>
+            {
+                t.HasCheckConstraint("CK_users_role", "role IN ('ADMIN', 'CASHIER', 'WAREHOUSE')");
+                t.HasCheckConstraint("CK_users_status", "status IN ('PENDING', 'ACTIVE', 'LOCKED', 'SUSPENDED', 'RESIGNED')");
+                t.HasCheckConstraint("CK_users_is_active", "is_active IN (0, 1)");
+                t.HasCheckConstraint("CK_users_failed_login_count", "failed_login_count >= 0");
+                t.HasCheckConstraint("CK_users_must_change_password", "must_change_password IN (0, 1)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.Username).HasColumnName("username").IsRequired();
+            e.Property(x => x.PasswordHash).HasColumnName("password_hash").IsRequired();
+            e.Property(x => x.FullName).HasColumnName("full_name").IsRequired();
+            e.Property(x => x.Role).HasColumnName("role").HasConversion<string>().IsRequired();
+            e.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasDefaultValueSql("'ACTIVE'").ValueGeneratedNever().IsRequired();
+            e.Property(x => x.IsActive).HasColumnName("is_active").HasConversion<int>().HasDefaultValueSql("1").ValueGeneratedNever().IsRequired();
+            e.Property(x => x.FailedLoginCount).HasColumnName("failed_login_count").HasDefaultValue(0).IsRequired();
+            e.Property(x => x.MustChangePassword).HasColumnName("must_change_password").HasConversion<int>().HasDefaultValue(false).IsRequired();
+            e.Property(x => x.LastLoginAt).HasColumnName("last_login_at");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
+            e.HasIndex(x => x.Username).IsUnique();
+        });
+
+        modelBuilder.Entity<UserFunctionRaci>(e =>
+        {
+            e.ToTable("user_function_raci", t =>
+            {
+                t.HasCheckConstraint("CK_raci_level", "raci_level IN ('NONE', 'I', 'C', 'R', 'A')");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.UserId).HasColumnName("user_id").IsRequired();
+            e.Property(x => x.FunctionCode).HasColumnName("function_code").HasConversion<string>().IsRequired();
+            e.Property(x => x.RaciLevel).HasColumnName("raci_level").HasConversion<string>().HasDefaultValue(RaciLevel.NONE).IsRequired();
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
+
+            e.HasOne(x => x.User)
+                .WithMany(u => u.RaciAssignments)
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasIndex(x => new { x.UserId, x.FunctionCode })
+                .IsUnique()
+                .HasDatabaseName("idx_user_function_raci_unique");
+        });
+
+        modelBuilder.Entity<Category>(e =>
+        {
+            e.ToTable("categories");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.Name).HasColumnName("name").IsRequired();
+            e.Property(x => x.Description).HasColumnName("description").HasDefaultValue("").IsRequired();
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<Product>(e =>
+        {
+            e.ToTable("products", t =>
+            {
+                t.HasCheckConstraint("CK_products_cost_price", "cost_price >= 0");
+                t.HasCheckConstraint("CK_products_sale_price", "sale_price >= 0");
+                t.HasCheckConstraint("CK_products_stock_qty", "stock_qty >= 0");
+                t.HasCheckConstraint("CK_products_min_stock", "min_stock >= 0");
+                t.HasCheckConstraint("CK_products_is_active", "is_active IN (0, 1)");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.CategoryId).HasColumnName("category_id").IsRequired();
+            e.Property(x => x.Sku).HasColumnName("sku").IsRequired();
+            e.Property(x => x.Barcode).HasColumnName("barcode");
+            e.Property(x => x.Name).HasColumnName("name").IsRequired();
+            e.Property(x => x.Unit).HasColumnName("unit").HasDefaultValue("Cái").IsRequired();
+            e.Property(x => x.CostPrice).HasColumnName("cost_price").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.SalePrice).HasColumnName("sale_price").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.StockQty).HasColumnName("stock_qty").HasDefaultValue(0).IsRequired();
+            e.Property(x => x.MinStock).HasColumnName("min_stock").HasDefaultValue(5).IsRequired();
+            e.Property(x => x.IsActive).HasColumnName("is_active").HasConversion<int>().HasDefaultValueSql("1").ValueGeneratedNever().IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
+
+            e.HasOne(x => x.Category)
+                .WithMany(c => c.Products)
+                .HasForeignKey(x => x.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => x.Sku).IsUnique().HasDatabaseName("idx_products_sku");
+            e.HasIndex(x => x.Barcode).IsUnique().HasDatabaseName("idx_products_barcode");
+            e.HasIndex(x => x.CategoryId).HasDatabaseName("idx_products_category");
+        });
+
+        modelBuilder.Entity<Customer>(e =>
+        {
+            e.ToTable("customers", t =>
+            {
+                t.HasCheckConstraint("CK_customers_points", "points >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.Name).HasColumnName("name").IsRequired();
+            e.Property(x => x.Phone).HasColumnName("phone").IsRequired();
+            e.Property(x => x.Points).HasColumnName("points").HasDefaultValue(0).IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
+            e.HasIndex(x => x.Phone).IsUnique();
+        });
+
+        modelBuilder.Entity<Order>(e =>
+        {
+            e.ToTable("orders", t =>
+            {
+                t.HasCheckConstraint("CK_orders_subtotal", "subtotal >= 0");
+                t.HasCheckConstraint("CK_orders_discount", "discount_amount >= 0");
+                t.HasCheckConstraint("CK_orders_tax", "tax_amount >= 0");
+                t.HasCheckConstraint("CK_orders_total", "total_amount >= 0");
+                t.HasCheckConstraint("CK_orders_payment_method", "payment_method IN ('CASH', 'TRANSFER', 'MOMO', 'CARD')");
+                t.HasCheckConstraint("CK_orders_amount_paid", "amount_paid >= 0");
+                t.HasCheckConstraint("CK_orders_change", "change_amount >= 0");
+                t.HasCheckConstraint("CK_orders_status", "status IN ('COMPLETED', 'CANCELLED')");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.OrderCode).HasColumnName("order_code").IsRequired();
+            e.Property(x => x.CashierId).HasColumnName("cashier_id").IsRequired();
+            e.Property(x => x.CustomerId).HasColumnName("customer_id");
+            e.Property(x => x.Subtotal).HasColumnName("subtotal").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.DiscountAmount).HasColumnName("discount_amount").HasConversion(vndConverter).HasDefaultValue(0m).IsRequired();
+            e.Property(x => x.TaxAmount).HasColumnName("tax_amount").HasConversion(vndConverter).HasDefaultValue(0m).IsRequired();
+            e.Property(x => x.TotalAmount).HasColumnName("total_amount").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.PaymentMethod).HasColumnName("payment_method").HasConversion<string>().IsRequired();
+            e.Property(x => x.AmountPaid).HasColumnName("amount_paid").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.ChangeAmount).HasColumnName("change_amount").HasConversion(vndConverter).HasDefaultValue(0m).IsRequired();
+            e.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasDefaultValue(OrderStatus.COMPLETED).IsRequired();
+            e.Property(x => x.Note).HasColumnName("note").HasDefaultValue("").IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
+
+            e.HasOne(x => x.Cashier).WithMany().HasForeignKey(x => x.CashierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => x.OrderCode).IsUnique().HasDatabaseName("idx_orders_code");
+            e.HasIndex(x => x.CreatedAt).HasDatabaseName("idx_orders_created_at");
+        });
+
+        modelBuilder.Entity<OrderItem>(e =>
+        {
+            e.ToTable("order_items", t =>
+            {
+                t.HasCheckConstraint("CK_order_items_qty", "quantity > 0");
+                t.HasCheckConstraint("CK_order_items_price", "unit_price >= 0");
+                t.HasCheckConstraint("CK_order_items_line_total", "line_total >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.OrderId).HasColumnName("order_id").IsRequired();
+            e.Property(x => x.ProductId).HasColumnName("product_id").IsRequired();
+            e.Property(x => x.ProductName).HasColumnName("product_name").IsRequired();
+            e.Property(x => x.Quantity).HasColumnName("quantity").IsRequired();
+            e.Property(x => x.UnitPrice).HasColumnName("unit_price").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.LineTotal).HasColumnName("line_total").HasConversion(vndConverter).IsRequired();
+
+            e.HasOne(x => x.Order).WithMany(o => o.Items).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => x.OrderId).HasDatabaseName("idx_order_items_order");
+        });
+
+        modelBuilder.Entity<StockReceipt>(e =>
+        {
+            e.ToTable("stock_receipts", t =>
+            {
+                t.HasCheckConstraint("CK_stock_receipts_total_cost", "total_cost >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.ReceiptCode).HasColumnName("receipt_code").IsRequired();
+            e.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
+            e.Property(x => x.SupplierName).HasColumnName("supplier_name").IsRequired();
+            e.Property(x => x.TotalCost).HasColumnName("total_cost").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.Note).HasColumnName("note").HasDefaultValue("").IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
+
+            e.HasOne(x => x.Creator).WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.ReceiptCode).IsUnique();
+        });
+
+        modelBuilder.Entity<StockReceiptItem>(e =>
+        {
+            e.ToTable("stock_receipt_items", t =>
+            {
+                t.HasCheckConstraint("CK_stock_receipt_items_qty", "quantity > 0");
+                t.HasCheckConstraint("CK_stock_receipt_items_cost", "unit_cost >= 0");
+                t.HasCheckConstraint("CK_stock_receipt_items_total", "line_total >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.ReceiptId).HasColumnName("receipt_id").IsRequired();
+            e.Property(x => x.ProductId).HasColumnName("product_id").IsRequired();
+            e.Property(x => x.Quantity).HasColumnName("quantity").IsRequired();
+            e.Property(x => x.UnitCost).HasColumnName("unit_cost").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.LineTotal).HasColumnName("line_total").HasConversion(vndConverter).IsRequired();
+
+            e.HasOne(x => x.Receipt).WithMany(r => r.Items).HasForeignKey(x => x.ReceiptId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => x.ReceiptId).HasDatabaseName("idx_receipt_items_receipt");
+        });
+
+        modelBuilder.Entity<StockCheck>(e =>
+        {
+            e.ToTable("stock_checks");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.CheckCode).HasColumnName("check_code").IsRequired();
+            e.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
+            e.Property(x => x.Note).HasColumnName("note").HasDefaultValue("").IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
+
+            e.HasOne(x => x.Creator).WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.CheckCode).IsUnique();
+        });
+
+        modelBuilder.Entity<StockCheckItem>(e =>
+        {
+            e.ToTable("stock_check_items", t =>
+            {
+                t.HasCheckConstraint("CK_stock_check_items_sys", "system_qty >= 0");
+                t.HasCheckConstraint("CK_stock_check_items_act", "actual_qty >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.CheckId).HasColumnName("check_id").IsRequired();
+            e.Property(x => x.ProductId).HasColumnName("product_id").IsRequired();
+            e.Property(x => x.SystemQty).HasColumnName("system_qty").IsRequired();
+            e.Property(x => x.ActualQty).HasColumnName("actual_qty").IsRequired();
+            e.Property(x => x.DiffQty).HasColumnName("diff_qty").IsRequired();
+            e.Property(x => x.Reason).HasColumnName("reason").HasDefaultValue("").IsRequired();
+
+            e.HasOne(x => x.Check).WithMany(c => c.Items).HasForeignKey(x => x.CheckId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => x.CheckId).HasDatabaseName("idx_check_items_check");
+        });
+
+        modelBuilder.Entity<StockIssue>(e =>
+        {
+            e.ToTable("stock_issues", t =>
+            {
+                t.HasCheckConstraint("CK_stock_issues_type", "issue_type IN ('EXPIRED', 'DAMAGED', 'RETURN_SUPPLIER', 'INTERNAL')");
+                t.HasCheckConstraint("CK_stock_issues_total_cost", "total_cost >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.IssueCode).HasColumnName("issue_code").IsRequired();
+            e.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
+            e.Property(x => x.IssueType).HasColumnName("issue_type").HasConversion<string>().IsRequired();
+            e.Property(x => x.TotalCost).HasColumnName("total_cost").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.Note).HasColumnName("note").HasDefaultValue("").IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
+
+            e.HasOne(x => x.Creator).WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.IssueCode).IsUnique();
+        });
+
+        modelBuilder.Entity<StockIssueItem>(e =>
+        {
+            e.ToTable("stock_issue_items", t =>
+            {
+                t.HasCheckConstraint("CK_stock_issue_items_qty", "quantity > 0");
+                t.HasCheckConstraint("CK_stock_issue_items_cost", "unit_cost >= 0");
+                t.HasCheckConstraint("CK_stock_issue_items_total", "line_total >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.IssueId).HasColumnName("issue_id").IsRequired();
+            e.Property(x => x.ProductId).HasColumnName("product_id").IsRequired();
+            e.Property(x => x.Quantity).HasColumnName("quantity").IsRequired();
+            e.Property(x => x.UnitCost).HasColumnName("unit_cost").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.LineTotal).HasColumnName("line_total").HasConversion(vndConverter).IsRequired();
+
+            e.HasOne(x => x.Issue).WithMany(i => i.Items).HasForeignKey(x => x.IssueId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => x.IssueId).HasDatabaseName("idx_issue_items_issue");
+        });
+    }
+}

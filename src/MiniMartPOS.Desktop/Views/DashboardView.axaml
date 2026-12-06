@@ -1,0 +1,120 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+             x:Class="MiniMartPOS.Desktop.Views.DashboardView"
+             x:DataType="vm:DashboardViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="16">
+      <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+              Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="8" Padding="12,10">
+        <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" FontSize="12.5" TextWrapping="Wrap" />
+      </Border>
+
+      <!-- KPI Row -->
+      <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="14">
+        <Border Grid.Column="0" Classes="card">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Doanh thu hôm nay" FontSize="12.5" Foreground="#64748B" />
+            <TextBlock Text="{Binding TodayRevenue, Converter={StaticResource VndConv}}"
+                       FontSize="22" FontWeight="Bold" Foreground="#059669" />
+            <TextBlock Text="{Binding TodayOrdersCount, StringFormat='{}{0} hóa đơn hoàn tất'}"
+                       FontSize="12" Foreground="#475569" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="card">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Tổng doanh thu lũy kế" FontSize="12.5" Foreground="#64748B" />
+            <TextBlock Text="{Binding OverallRevenue, Converter={StaticResource VndConv}}"
+                       FontSize="22" FontWeight="Bold" Foreground="#0F172A" />
+            <TextBlock Text="{Binding OverallOrdersCount, StringFormat='{}{0} hóa đơn'}"
+                       FontSize="12" Foreground="#475569" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="card">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Giá trị đơn trung bình" FontSize="12.5" Foreground="#64748B" />
+            <TextBlock Text="{Binding AvgOrderValue, Converter={StaticResource VndConv}}"
+                       FontSize="22" FontWeight="Bold" Foreground="#2563EB" />
+            <TextBlock Text="Không gồm thuế GTGT (HKD)" FontSize="12" Foreground="#475569" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="3" Classes="card">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Cảnh báo tồn kho (BM02)" FontSize="12.5" Foreground="#64748B" />
+            <TextBlock Text="{Binding LowStockCount, StringFormat='{}{0} mặt hàng sắp hết'}"
+                       FontSize="22" FontWeight="Bold" Foreground="#DC2626" />
+            <TextBlock Text="{Binding TotalActiveProducts, StringFormat='Tổng {0} sản phẩm đang bán'}"
+                       FontSize="12" Foreground="#475569" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Payment Breakdown -->
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="Cơ cấu Doanh thu theo Phương thức thanh toán" FontSize="15" FontWeight="Bold" />
+            <Button Grid.Column="1" Classes="secondary" Content="Làm mới dữ liệu" Command="{Binding LoadCommand}" />
+          </Grid>
+          <ItemsControl ItemsSource="{Binding PaymentBreakdown}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8"
+                        Padding="14,10" Margin="0,0,12,8" MinWidth="220">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding PaymentMethod, Converter={StaticResource PayViConv}}"
+                               FontSize="12.5" FontWeight="SemiBold" Foreground="#475569" />
+                    <TextBlock Text="{Binding TotalAmount, Converter={StaticResource VndConv}}"
+                               FontSize="17" FontWeight="Bold" Foreground="#0F172A" />
+                    <TextBlock Text="{Binding OrdersCount, StringFormat='{}{0} hóa đơn'}"
+                               FontSize="11.5" Foreground="#64748B" />
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <!-- Bottom Tables: Top 5 Products & Low Stock Alerts -->
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+        <Border Grid.Column="0" Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Top 5 Sản phẩm bán chạy" FontSize="15" FontWeight="Bold" />
+            <DataGrid ItemsSource="{Binding TopProducts}" AutoGenerateColumns="False" IsReadOnly="True" Height="270">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="Auto" />
+                <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
+                <DataGridTextColumn Header="SL bán" Binding="{Binding TotalQty}" Width="Auto" />
+                <DataGridTextColumn Header="Doanh thu" Binding="{Binding TotalRevenue, Converter={StaticResource VndConv}}" Width="Auto" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Danh sách Đề nghị nhập hàng (BM02 — Tồn &lt;= Min)"
+                       FontSize="15" FontWeight="Bold" Foreground="#B91C1C" />
+            <DataGrid ItemsSource="{Binding LowStockProducts}" AutoGenerateColumns="False" IsReadOnly="True" Height="270">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="Auto" />
+                <DataGridTextColumn Header="Sản phẩm" Binding="{Binding Name}" Width="*" />
+                <DataGridTextColumn Header="Tồn" Binding="{Binding StockQty}" Width="Auto" />
+                <DataGridTextColumn Header="Min" Binding="{Binding MinStock}" Width="Auto" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

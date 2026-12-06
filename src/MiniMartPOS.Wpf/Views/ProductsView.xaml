@@ -1,0 +1,170 @@
+<UserControl x:Class="MiniMartPOS.Wpf.Views.ProductsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="7*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="4.2*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left: Search + Filter + DataGrid -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="10" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Tìm tên, SKU hoặc mã vạch">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Return" Command="{Binding RefreshProductsCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <ComboBox Grid.Column="2" Style="{StaticResource ModernComboBox}"
+                              ItemsSource="{Binding FilterCategories}"
+                              SelectedItem="{Binding SelectedFilterCategory}"
+                              DisplayMemberPath="Name" />
+                    <CheckBox Grid.Column="4" Content="Sắp hết (BM02)" IsChecked="{Binding LowStockOnly}" VerticalAlignment="Center" />
+                    <Button Grid.Column="6" Content="Lọc" Style="{StaticResource PrimaryButton}" Command="{Binding RefreshProductsCommand}" />
+                </Grid>
+            </Border>
+
+            <DataGrid Grid.Row="1" Style="{StaticResource ModernDataGrid}"
+                      ItemsSource="{Binding Products}"
+                      SelectedItem="{Binding SelectedProduct}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="80" />
+                    <DataGridTextColumn Header="Tên sản phẩm" Binding="{Binding Name}" Width="*" />
+                    <DataGridTextColumn Header="Danh mục" Binding="{Binding CategoryName}" Width="125" />
+                    <DataGridTextColumn Header="Giá nhập" Binding="{Binding CostPrice, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
+                    <DataGridTextColumn Header="Giá bán" Binding="{Binding SalePrice, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
+                    <DataGridTextColumn Header="Tồn" Binding="{Binding StockQty}" Width="58" />
+                    <DataGridTextColumn Header="T.Thiểu" Binding="{Binding MinStock}" Width="64" />
+                    <DataGridCheckBoxColumn Header="Bán" Binding="{Binding IsActive, Mode=OneWay}" Width="50" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+
+        <!-- Right: Form -->
+        <Border Grid.Column="2" Style="{StaticResource CardBorder}" Padding="16">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <TextBlock Text="Thông tin Sản phẩm" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+                        <Button Content="Tạo mới" Style="{StaticResource SecondaryButton}" Padding="10,4" HorizontalAlignment="Right"
+                                IsEnabled="{Binding CanEditProducts}"
+                                Command="{Binding ResetFormCommand}" />
+                    </DockPanel>
+
+                    <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,8"
+                            Visibility="{Binding ErrorMessage, Converter={StaticResource NullToVisibilityConverter}}">
+                        <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" TextWrapping="Wrap" FontSize="12" />
+                    </Border>
+                    <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,8"
+                            Visibility="{Binding StatusMessage, Converter={StaticResource NullToVisibilityConverter}}">
+                        <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" TextWrapping="Wrap" FontSize="12" />
+                    </Border>
+
+                    <TextBlock Text="Danh mục" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <ComboBox Style="{StaticResource ModernComboBox}" ItemsSource="{Binding FormCategories}" SelectedItem="{Binding FormCategory}" DisplayMemberPath="Name" IsEnabled="{Binding CanEditProducts}" Margin="0,0,0,8" />
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Mã SKU *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding FormSku, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditProducts}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Mã vạch EAN-13" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding FormBarcode, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditProducts}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Tên sản phẩm *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding FormName, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditProducts}" Margin="0,0,0,8" />
+
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="ĐVT" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding FormUnit, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditProducts}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Giá nhập" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding FormCostPrice, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditProducts}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="Giá bán" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding FormSalePrice, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditProducts}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Margin="0,0,0,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Tồn kho" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding FormStockQty, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditStockQty}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Tồn tối thiểu" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding FormMinStock, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditProducts}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Tồn kho chỉ đổi qua phiếu BM03–BM05"
+                               FontSize="11" Foreground="#B45309" Margin="0,0,0,8"
+                               Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                    <CheckBox Content="Đang kinh doanh" IsChecked="{Binding FormIsActive}" IsEnabled="{Binding CanEditProducts}" Margin="0,0,0,12" />
+
+                    <StackPanel Visibility="{Binding CanEditProducts, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Button Content="Lưu sản phẩm" Style="{StaticResource PrimaryButton}" Height="38" Command="{Binding SaveProductCommand}" Margin="0,0,0,8" />
+
+                        <Button Content="Ngừng / Khôi phục kinh doanh" Style="{StaticResource SecondaryButton}"
+                                Visibility="{Binding SelectedProduct, Converter={StaticResource NullToVisibilityConverter}}"
+                                Command="{Binding ToggleActiveCommand}"
+                                CommandParameter="{Binding SelectedProduct}" />
+
+                        <Separator Margin="0,14,0,10" />
+                        <TextBlock Text="Thêm nhanh Danh mục mới" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Grid.Column="2" Content="Thêm DM" Style="{StaticResource SecondaryButton}" Command="{Binding AddCategoryCommand}" />
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

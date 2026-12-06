@@ -1,0 +1,134 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+             x:Class="MiniMartPOS.Desktop.Views.OrdersView"
+             x:DataType="vm:OrdersViewModel">
+  <Grid>
+    <Grid ColumnDefinitions="7*,5*" ColumnSpacing="16">
+      <!-- Left: Filter + Orders Grid -->
+      <Border Grid.Column="0" Classes="card">
+        <Grid RowDefinitions="Auto,Auto,*">
+          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <TextBox Grid.Column="0" Text="{Binding SearchText}"
+                     Watermark="Tìm theo mã hóa đơn (HD...), tên khách hàng hoặc SĐT..."
+                     KeyDown="SearchBox_OnKeyDown" />
+            <Button Grid.Column="1" Classes="primary" Content="Tìm kiếm" Command="{Binding SearchCommand}" />
+          </Grid>
+
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,10">
+            <Button Classes="secondary" Classes.primary="{Binding IsFilterAll}" Content="Tất cả"
+                    Command="{Binding SetStatusFilterCommand}" CommandParameter="ALL" />
+            <Button Classes="secondary" Classes.primary="{Binding IsFilterCompleted}" Content="Hoàn tất"
+                    Command="{Binding SetStatusFilterCommand}" CommandParameter="COMPLETED" />
+            <Button Classes="secondary" Classes.primary="{Binding IsFilterCancelled}" Content="Đã hủy"
+                    Command="{Binding SetStatusFilterCommand}" CommandParameter="CANCELLED" />
+          </StackPanel>
+
+          <DataGrid Grid.Row="2" ItemsSource="{Binding Orders}" SelectedItem="{Binding SelectedOrder}"
+                    AutoGenerateColumns="False" IsReadOnly="True">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Mã HĐ" Binding="{Binding OrderCode}" Width="Auto" />
+              <DataGridTextColumn Header="Thời gian" Binding="{Binding CreatedAt}" Width="Auto" />
+              <DataGridTextColumn Header="Khách hàng" Binding="{Binding CustomerName}" Width="*" />
+              <DataGridTextColumn Header="Tổng tiền" Binding="{Binding TotalAmount, Converter={StaticResource VndConv}}" Width="Auto" />
+              <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status, Converter={StaticResource OrderStatusViConv}}" Width="Auto" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Grid>
+      </Border>
+
+      <!-- Right: Selected Order Detail + BM01 Print + Cancel & Restock -->
+      <Border Grid.Column="1" Classes="card">
+        <Grid RowDefinitions="Auto,Auto,*,Auto">
+          <StackPanel Grid.Row="0" Spacing="6">
+            <TextBlock Text="Chi tiết Hóa đơn bán hàng (BM01)" FontSize="16" FontWeight="Bold" />
+            <Border IsVisible="{Binding HasSelectedOrder}" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12">
+              <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="{Binding SelectedOrder.OrderCode, StringFormat='Mã phiếu: {0}'}" FontWeight="Bold" />
+                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding SelectedOrder.Status, Converter={StaticResource OrderStatusViConv}}"
+                           Foreground="{Binding SelectedOrder.Status, Converter={StaticResource OrderStatusBrushConv}}"
+                           FontWeight="Bold" HorizontalAlignment="Right" />
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="{Binding SelectedOrder.CashierName, StringFormat='Thu ngân: {0}'}" FontSize="12.5" Foreground="#475569" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SelectedOrder.PaymentMethod, Converter={StaticResource PayViConv}}"
+                           FontSize="12.5" Foreground="#334155" HorizontalAlignment="Right" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="{Binding SelectedOrder.CustomerName, StringFormat='Khách hàng: {0}'}" FontSize="12.5" Foreground="#475569" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SelectedOrder.CreatedAt}"
+                           FontSize="12" Foreground="#64748B" HorizontalAlignment="Right" />
+              </Grid>
+            </Border>
+          </StackPanel>
+
+          <TextBlock Grid.Row="1" Text="Danh sách mặt hàng đã bán (Snapshot tại thời điểm thanh toán):"
+                     FontSize="12.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,12,0,6" />
+
+          <DataGrid Grid.Row="2" ItemsSource="{Binding SelectedOrder.Items}" AutoGenerateColumns="False" IsReadOnly="True">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Mặt hàng" Binding="{Binding ProductName}" Width="*" />
+              <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="Auto" />
+              <DataGridTextColumn Header="Đơn giá" Binding="{Binding UnitPrice, Converter={StaticResource VndConv}}" Width="Auto" />
+              <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" />
+            </DataGrid.Columns>
+          </DataGrid>
+
+          <StackPanel Grid.Row="3" Spacing="8" Margin="0,12,0,0">
+            <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="8">
+              <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" FontSize="12" TextWrapping="Wrap" />
+            </Border>
+            <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="8">
+              <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" FontSize="12" TextWrapping="Wrap" />
+            </Border>
+
+            <StackPanel IsVisible="{Binding HasSelectedOrder}" Spacing="4">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Tạm tính:" FontSize="12.5" Foreground="#64748B" />
+                <TextBlock Grid.Column="1" Text="{Binding SelectedOrder.Subtotal, Converter={StaticResource VndConv}}" FontSize="12.5" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Giảm giá:" FontSize="12.5" Foreground="#64748B" />
+                <TextBlock Grid.Column="1" Text="{Binding SelectedOrder.DiscountAmount, Converter={StaticResource VndConv}}" FontSize="12.5" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,4">
+                <TextBlock Text="TỔNG THANH TOÁN (Không gồm VAT):" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding SelectedOrder.TotalAmount, Converter={StaticResource VndConv}}"
+                           FontSize="18" FontWeight="Bold" Foreground="#059669" />
+              </Grid>
+
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button Grid.Column="0" Classes="primary" Content="Xem / In hóa đơn (BM01)"
+                        Command="{Binding OpenReceiptCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,10" FontSize="12.5" />
+                <Button Grid.Column="1" Classes="danger" Content="Hủy đơn (RACI A)"
+                        IsVisible="{Binding CanCancelSelectedOrder}"
+                        Command="{Binding RequestCancelOrderCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,10" FontSize="12.5" />
+              </Grid>
+            </StackPanel>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <!-- Yes/No Confirmation Modal Overlay for Cancelling Order -->
+    <Border IsVisible="{Binding IsCancelConfirmVisible}" Background="#800F172A" CornerRadius="12">
+      <Border Classes="card" Width="440" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Xác nhận hủy hóa đơn &amp; hoàn kho" FontSize="16" FontWeight="Bold" Foreground="#B91C1C" />
+          <TextBlock Text="{Binding SelectedOrder.OrderCode, StringFormat='Bạn có chắc chắn muốn hủy hóa đơn {0}? Toàn bộ số lượng tồn kho sẽ được hoàn trả và điểm tích lũy khách hàng (nếu có) sẽ bị khấu trừ tương ứng.'}"
+                     FontSize="13" Foreground="#334155" TextWrapping="Wrap" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,6,0,0">
+            <Button Grid.Column="0" Classes="secondary" Content="Không, giữ lại"
+                    Command="{Binding DismissCancelConfirmCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,10" />
+            <Button Grid.Column="1" Classes="danger" Content="Xác nhận hủy đơn"
+                    Command="{Binding CancelSelectedOrderCommand}"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,10" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
+</UserControl>

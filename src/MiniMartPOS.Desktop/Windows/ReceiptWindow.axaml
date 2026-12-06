@@ -1,0 +1,167 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+        x:Class="MiniMartPOS.Desktop.Windows.ReceiptWindow"
+        x:DataType="vm:ReceiptViewModel"
+        Title="Xem trước &amp; In Hóa đơn POS (BM01) — 2K-MiniShop and Food"
+        Width="920" Height="820"
+        WindowStartupLocation="CenterOwner"
+        Background="#E2E8F0">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <!-- Top Print Toolbar -->
+    <Border Grid.Row="0" Background="White" BorderBrush="#CBD5E1" BorderThickness="0,0,0,1" Padding="16,12">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Text="Mã QR:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,2,0" />
+          <Button Classes="secondary" Content="VietQR" Padding="10,6"
+                  Command="{Binding SetQrModeCommand}" CommandParameter="Bank" />
+          <Button Classes="secondary" Content="MoMo" Padding="10,6"
+                  Command="{Binding SetQrModeCommand}" CommandParameter="Momo" />
+          <Button Classes="secondary" Content="Ẩn QR" Padding="10,6"
+                  Command="{Binding SetQrModeCommand}" CommandParameter="None" />
+
+          <TextBlock Text="Khổ:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="10,0,2,0" />
+          <Button Classes="secondary" Content="K80 (80mm)" Padding="10,6"
+                  Command="{Binding SetPaperModeCommand}" CommandParameter="K80" />
+          <Button Classes="secondary" Content="A5 (148mm)" Padding="10,6"
+                  Command="{Binding SetPaperModeCommand}" CommandParameter="A5" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+          <Button Classes="primary" Content="Xuất / In BM01" Click="PrintExport_OnClick" />
+          <Button Classes="secondary" Content="Đóng" Click="Close_OnClick" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Paper Preview Area -->
+    <ScrollViewer Grid.Row="1" Padding="24">
+      <Border x:Name="ReceiptPaperBorder" Width="{Binding ReceiptWidth}" Background="White" BorderBrush="#CBD5E1" BorderThickness="1"
+              CornerRadius="4" Padding="22,20" HorizontalAlignment="Center">
+        <StackPanel Spacing="8">
+          <TextBlock Text="{Binding Store.BusinessType, StringFormat='Loại hình: {0}'}" FontSize="10.5" FontWeight="SemiBold"
+                     Foreground="#059669" HorizontalAlignment="Center" />
+          <TextBlock Text="{Binding Store.Name}" FontSize="15" FontWeight="Bold"
+                     HorizontalAlignment="Center" TextAlignment="Center" />
+          <TextBlock Text="{Binding Store.Address}" FontSize="11" Foreground="#475569"
+                     HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding Store.Hotline, StringFormat='Hotline: {0}'}" FontSize="11" Foreground="#475569"
+                     HorizontalAlignment="Center" />
+
+          <Border BorderBrush="#94A3B8" BorderThickness="0,1,0,0" Margin="0,4" />
+
+          <TextBlock Text="HÓA ĐƠN BÁN HÀNG (BM01)" FontSize="14" FontWeight="Bold"
+                     HorizontalAlignment="Center" Foreground="#0F172A" />
+
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="3" Margin="0,4">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Mã hóa đơn: " FontSize="11.5" Foreground="#475569" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Order.OrderCode}" FontSize="11.5" FontWeight="Bold" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Thời gian: " FontSize="11.5" Foreground="#475569" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Order.CreatedAt}" FontSize="11.5" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Thu ngân: " FontSize="11.5" Foreground="#475569" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Order.CashierName}" FontSize="11.5" />
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="Khách hàng: " FontSize="11.5" Foreground="#475569" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding CustomerDisplayName}" FontSize="11.5" />
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Thanh toán: " FontSize="11.5" Foreground="#475569" />
+            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Order.PaymentMethod, Converter={StaticResource PayViConv}}"
+                       FontSize="11.5" FontWeight="SemiBold" />
+          </Grid>
+
+          <Border BorderBrush="#94A3B8" BorderThickness="0,1,0,0" Margin="0,4" />
+
+          <!-- Items Table -->
+          <Grid ColumnDefinitions="*,Auto,Auto,Auto">
+            <TextBlock Grid.Column="0" Text="Mặt hàng" FontSize="11" FontWeight="Bold" Foreground="#334155" />
+            <TextBlock Grid.Column="1" Text="SL" FontSize="11" FontWeight="Bold" Foreground="#334155" Margin="10,0" />
+            <TextBlock Grid.Column="2" Text="Đơn giá" FontSize="11" FontWeight="Bold" Foreground="#334155" Margin="8,0" />
+            <TextBlock Grid.Column="3" Text="Thành tiền" FontSize="11" FontWeight="Bold" Foreground="#334155" HorizontalAlignment="Right" />
+          </Grid>
+
+          <ItemsControl ItemsSource="{Binding Order.Items}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,3">
+                  <TextBlock Grid.Column="0" Text="{Binding ProductName}" FontSize="11.5" TextWrapping="Wrap" />
+                  <TextBlock Grid.Column="1" Text="{Binding Quantity}" FontSize="11.5" Margin="10,0" TextAlignment="Center" />
+                  <TextBlock Grid.Column="2" Text="{Binding UnitPrice, Converter={StaticResource VndConv}}" FontSize="11.5" Margin="8,0" />
+                  <TextBlock Grid.Column="3" Text="{Binding LineTotal, Converter={StaticResource VndConv}}"
+                             FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Border BorderBrush="#94A3B8" BorderThickness="0,1,0,0" Margin="0,4" />
+
+          <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="3">
+            <TextBlock Grid.Row="0" Grid.Column="0" Text="Tạm tính:" FontSize="11.5" Foreground="#475569" />
+            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Order.Subtotal, Converter={StaticResource VndConv}}"
+                       FontSize="11.5" HorizontalAlignment="Right" />
+
+            <TextBlock Grid.Row="1" Grid.Column="0" Text="Giảm giá:" FontSize="11.5" Foreground="#475569" />
+            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Order.DiscountAmount, Converter={StaticResource VndConv}}"
+                       FontSize="11.5" HorizontalAlignment="Right" />
+
+            <TextBlock Grid.Row="2" Grid.Column="0" Text="Không gồm thuế GTGT (HKD):" FontSize="11.5" Foreground="#475569" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="0 đ" FontSize="11.5" HorizontalAlignment="Right" />
+
+            <TextBlock Grid.Row="3" Grid.Column="0" Text="TỔNG THANH TOÁN:" FontSize="13.5" FontWeight="Bold" Foreground="#0F172A" />
+            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Order.TotalAmount, Converter={StaticResource VndConv}}"
+                       FontSize="14.5" FontWeight="Bold" Foreground="#059669" HorizontalAlignment="Right" />
+
+            <TextBlock Grid.Row="4" Grid.Column="0" Text="Khách đưa / Tiền thừa:" FontSize="11" Foreground="#64748B" />
+            <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+              <TextBlock Text="{Binding Order.AmountPaid, Converter={StaticResource VndConv}}" FontSize="11" Foreground="#475569" />
+              <TextBlock Text="/" FontSize="11" Foreground="#94A3B8" />
+              <TextBlock Text="{Binding Order.ChangeAmount, Converter={StaticResource VndConv}}" FontSize="11" FontWeight="SemiBold" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="5" Grid.Column="0" Text="Điểm tích lũy:" FontSize="11.5" Foreground="#059669" FontWeight="SemiBold"
+                       IsVisible="{Binding HasPointsEarned}" />
+            <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding PointsEarned, StringFormat='+{0} điểm'}"
+                       FontSize="11.5" Foreground="#059669" FontWeight="Bold" HorizontalAlignment="Right"
+                       IsVisible="{Binding HasPointsEarned}" />
+          </Grid>
+
+          <!-- Voided / Cancelled Stamp -->
+          <Border IsVisible="{Binding IsCancelled}"
+                  Background="#FEF2F2" BorderBrush="#DC2626" BorderThickness="1.5"
+                  CornerRadius="6" Padding="10,6" Margin="0,4,0,0">
+            <TextBlock Text="PHIẾU THANH TOÁN ĐÃ HỦY"
+                       FontSize="12.5" FontWeight="Bold" Foreground="#DC2626"
+                       HorizontalAlignment="Center" />
+          </Border>
+
+          <!-- Dynamic QR Block -->
+          <Border IsVisible="{Binding HasQr}" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
+                  CornerRadius="8" Padding="12" Margin="0,6,0,0">
+            <StackPanel Spacing="6" HorizontalAlignment="Center">
+              <TextBlock Text="{Binding QrTitle}" FontSize="11.5" FontWeight="Bold" Foreground="#0F172A"
+                         HorizontalAlignment="Center" />
+              <Image Source="{Binding QrBitmap}" Width="148" Height="148" Stretch="Uniform"
+                     HorizontalAlignment="Center" />
+              <TextBlock Text="{Binding QrAccountLine}" FontSize="10.5" Foreground="#334155"
+                         HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding TransferNoteLine}" FontSize="10.5" FontWeight="SemiBold"
+                         Foreground="#059669" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Border>
+
+          <TextBlock Text="Cảm ơn Quý khách đã mua sắm tại 2K-MiniShop and Food!"
+                     FontSize="11.5" FontStyle="Italic" Foreground="#475569"
+                     HorizontalAlignment="Center" Margin="0,6,0,0" />
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+
+    <Border Grid.Row="2" IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+            Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="0,1,0,0" Padding="14,8">
+      <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" FontSize="12" FontWeight="SemiBold"
+                 HorizontalAlignment="Center" />
+    </Border>
+  </Grid>
+</Window>
