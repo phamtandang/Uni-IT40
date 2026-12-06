@@ -14,6 +14,7 @@ public interface ICustomerService
     Task<CustomerDto> CreateAsync(string name, string phone);
     Task<CustomerDto> UpdateAsync(int id, SaveCustomerRequest request);
     Task DeleteAsync(int id);
+    Task<IReadOnlyList<PointTransactionDto>> GetPointHistoryAsync(int customerId);
 }
 
 public sealed partial class CustomerService : ICustomerService
@@ -137,6 +138,35 @@ public sealed partial class CustomerService : ICustomerService
 
         db.Customers.Remove(existing);
         await db.SaveChangesAsync().ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<PointTransactionDto>> GetPointHistoryAsync(int customerId)
+    {
+        _session.RequireRead(AppFunction.CUSTOMER_LOYALTY);
+        if (customerId <= 0) throw AppException.BadRequest("ID khách hàng không hợp lệ");
+
+        await using var db = await _dbFactory.CreateDbContextAsync().ConfigureAwait(false);
+        var list = await db.PointTransactions.AsNoTracking()
+            .Include(t => t.Order)
+            .Include(t => t.OrderReturn)
+            .Where(t => t.CustomerId == customerId)
+            .OrderByDescending(t => t.Id)
+            .Take(100)
+            .ToListAsync()
+            .ConfigureAwait(false);
+
+        return list.Select(t => new PointTransactionDto(
+            t.Id,
+            t.CustomerId,
+            t.OrderId,
+            t.Order?.OrderCode,
+            t.OrderReturnId,
+            t.OrderReturn?.ReturnCode,
+            t.PointsDelta,
+            t.BalanceAfter,
+            t.Type,
+            t.Note,
+            t.CreatedAt)).ToList();
     }
 
     private static CustomerDto ToDto(Customer c) =>

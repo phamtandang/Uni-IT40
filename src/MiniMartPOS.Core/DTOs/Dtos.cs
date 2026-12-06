@@ -49,6 +49,20 @@ public sealed record SaveCategoryRequest(
     string Name,
     string Description = "");
 
+public sealed record ProductUnitDto(
+    int Id,
+    int ProductId,
+    string UnitName,
+    decimal ConversionFactor,
+    string? UnitBarcode,
+    decimal UnitSalePrice);
+
+public sealed record SaveProductUnitRequest(
+    string UnitName,
+    decimal ConversionFactor,
+    string? UnitBarcode,
+    decimal UnitSalePrice);
+
 public sealed record ProductDto(
     int Id,
     int CategoryId,
@@ -59,10 +73,15 @@ public sealed record ProductDto(
     string Unit,
     decimal CostPrice,
     decimal SalePrice,
-    int StockQty,
-    int MinStock,
+    decimal StockQty,
+    decimal MinStock,
     bool IsActive,
-    string CreatedAt);
+    string CreatedAt,
+    IReadOnlyList<ProductUnitDto>? Units = null);
+
+public sealed record ProductScanResultDto(
+    ProductDto Product,
+    ProductUnitDto? MatchedUnit = null);
 
 public sealed record CreateProductRequest(
     int CategoryId,
@@ -72,8 +91,8 @@ public sealed record CreateProductRequest(
     string Unit,
     decimal CostPrice,
     decimal SalePrice,
-    int StockQty = 0,
-    int MinStock = 5,
+    decimal StockQty = 0m,
+    decimal MinStock = 5m,
     bool IsActive = true);
 
 public sealed record UpdateProductRequest(
@@ -85,9 +104,25 @@ public sealed record UpdateProductRequest(
     string? Unit = null,
     decimal? CostPrice = null,
     decimal? SalePrice = null,
-    int? StockQty = null,
-    int? MinStock = null,
+    decimal? StockQty = null,
+    decimal? MinStock = null,
     bool? IsActive = null);
+
+public sealed record ProductBatchDto(
+    int Id,
+    int ProductId,
+    string Sku,
+    string ProductName,
+    string Unit,
+    string BatchCode,
+    DateTime? ExpiryDate,
+    decimal InitialQty,
+    decimal RemainingQty,
+    decimal UnitCost,
+    int? StockReceiptId,
+    string ReceivedAt,
+    int? DaysUntilExpiry,
+    bool IsExpired);
 
 public sealed record CustomerDto(
     int Id,
@@ -99,6 +134,38 @@ public sealed record CustomerDto(
 public sealed record SaveCustomerRequest(
     string Name,
     string Phone);
+
+public sealed record PointTransactionDto(
+    int Id,
+    int CustomerId,
+    int? OrderId,
+    string? OrderCode,
+    int? OrderReturnId,
+    string? ReturnCode,
+    int PointsDelta,
+    int BalanceAfter,
+    PointTransactionType Type,
+    string Note,
+    string CreatedAt);
+
+public sealed record SupplierDto(
+    int Id,
+    string Code,
+    string Name,
+    string Phone,
+    string Address,
+    string? TaxCode,
+    string Note,
+    bool IsActive,
+    string CreatedAt);
+
+public sealed record SaveSupplierRequest(
+    string Code,
+    string Name,
+    string Phone,
+    string Address,
+    string? TaxCode = null,
+    string Note = "");
 
 public sealed record StoreSettingsDto(
     int Id,
@@ -149,6 +216,35 @@ public sealed record DatabaseBackupResult(
     bool IntegrityOk,
     string CreatedAt);
 
+public sealed record CashShiftDto(
+    int Id,
+    string ShiftCode,
+    int OpenedBy,
+    string OpenedByName,
+    string OpenedAt,
+    decimal OpeningCash,
+    int? ClosedBy,
+    string? ClosedByName,
+    DateTime? ClosedAt,
+    decimal ExpectedCash,
+    decimal? ActualCash,
+    decimal? VarianceCash,
+    decimal TotalCashSales,
+    decimal TotalNonCashSales,
+    decimal TotalCashRefunds,
+    int OrderCount,
+    string Note,
+    ShiftStatus Status);
+
+public sealed record OpenShiftRequest(
+    decimal OpeningCash,
+    string Note = "");
+
+public sealed record CloseShiftRequest(
+    decimal ActualCash,
+    string Note = "",
+    int? ShiftId = null);
+
 public sealed record OrderItemDto(
     int Id,
     int OrderId,
@@ -156,10 +252,12 @@ public sealed record OrderItemDto(
     string ProductName,
     string Sku,
     string Unit,
-    int Quantity,
+    decimal Quantity,
     decimal UnitPrice,
     decimal LineTotal,
-    decimal UnitCost = 0m);
+    decimal UnitCost = 0m,
+    string UnitName = "",
+    decimal ConversionFactor = 1m);
 
 public sealed record OrderDto(
     int Id,
@@ -179,15 +277,21 @@ public sealed record OrderDto(
     OrderStatus Status,
     string Note,
     string CreatedAt,
-    int TotalItems,
+    decimal TotalItems,
     IReadOnlyList<OrderItemDto> Items,
     int PointsEarned = 0,
     int? CancelledBy = null,
     string? CancelledByName = null,
     DateTime? CancelledAt = null,
-    string? CancelReason = null);
+    string? CancelReason = null,
+    int? CashShiftId = null,
+    int PointsRedeemed = 0,
+    decimal PointsDiscountAmount = 0m);
 
-public sealed record CreateOrderItemInput(int ProductId, int Quantity);
+public sealed record CreateOrderItemInput(
+    int ProductId,
+    decimal Quantity,
+    int? ProductUnitId = null);
 
 public sealed record CreateOrderRequest(
     int? CustomerId,
@@ -195,9 +299,43 @@ public sealed record CreateOrderRequest(
     PaymentMethod PaymentMethod,
     decimal? AmountPaid,
     string Note,
-    IReadOnlyList<CreateOrderItemInput> Items);
+    IReadOnlyList<CreateOrderItemInput> Items,
+    int PointsToRedeem = 0);
 
 public sealed record CreateOrderResult(OrderDto Order, int PointsEarned);
+
+public sealed record OrderReturnItemDto(
+    int Id,
+    int OrderReturnId,
+    int OrderItemId,
+    int ProductId,
+    string ProductName,
+    decimal ReturnQty,
+    decimal UnitPrice,
+    decimal LineRefund);
+
+public sealed record OrderReturnDto(
+    int Id,
+    string ReturnCode,
+    int OrderId,
+    string OrderCode,
+    int ProcessedBy,
+    string ProcessedByName,
+    decimal RefundAmount,
+    PaymentMethod RefundMethod,
+    string Reason,
+    string CreatedAt,
+    IReadOnlyList<OrderReturnItemDto> Items);
+
+public sealed record CreateOrderReturnItemInput(
+    int OrderItemId,
+    decimal ReturnQty);
+
+public sealed record CreateOrderReturnRequest(
+    int OrderId,
+    PaymentMethod RefundMethod,
+    string Reason,
+    IReadOnlyList<CreateOrderReturnItemInput> Items);
 
 public sealed record PurchaseOrderItemDto(
     int Id,
@@ -206,7 +344,7 @@ public sealed record PurchaseOrderItemDto(
     string ProductName,
     string Sku,
     string Unit,
-    int OrderedQty,
+    decimal OrderedQty,
     decimal EstimatedUnitCost,
     decimal LineTotal);
 
@@ -221,15 +359,17 @@ public sealed record PurchaseOrderDto(
     int CreatedBy,
     string CreatedByName,
     string CreatedAt,
-    IReadOnlyList<PurchaseOrderItemDto> Items);
+    IReadOnlyList<PurchaseOrderItemDto> Items,
+    int? SupplierId = null);
 
-public sealed record CreatePurchaseOrderItemInput(int ProductId, int OrderedQty, decimal EstimatedUnitCost);
+public sealed record CreatePurchaseOrderItemInput(int ProductId, decimal OrderedQty, decimal EstimatedUnitCost);
 
 public sealed record CreatePurchaseOrderRequest(
     string SupplierName,
     string? ExpectedDeliveryDate,
     string Note,
-    IReadOnlyList<CreatePurchaseOrderItemInput> Items);
+    IReadOnlyList<CreatePurchaseOrderItemInput> Items,
+    int? SupplierId = null);
 
 public sealed record StockReceiptItemDto(
     int Id,
@@ -238,9 +378,11 @@ public sealed record StockReceiptItemDto(
     string ProductName,
     string Sku,
     string Unit,
-    int Quantity,
+    decimal Quantity,
     decimal UnitCost,
-    decimal LineTotal);
+    decimal LineTotal,
+    string? BatchCode = null,
+    DateTime? ExpiryDate = null);
 
 public sealed record StockReceiptDto(
     int Id,
@@ -253,15 +395,22 @@ public sealed record StockReceiptDto(
     string CreatedAt,
     IReadOnlyList<StockReceiptItemDto> Items,
     int? PurchaseOrderId = null,
-    string? PurchaseOrderCode = null);
+    string? PurchaseOrderCode = null,
+    int? SupplierId = null);
 
-public sealed record CreateStockReceiptItemInput(int ProductId, int Quantity, decimal UnitCost);
+public sealed record CreateStockReceiptItemInput(
+    int ProductId,
+    decimal Quantity,
+    decimal UnitCost,
+    string? BatchCode = null,
+    DateTime? ExpiryDate = null);
 
 public sealed record CreateStockReceiptRequest(
     string SupplierName,
     string Note,
     IReadOnlyList<CreateStockReceiptItemInput> Items,
-    int? PurchaseOrderId = null);
+    int? PurchaseOrderId = null,
+    int? SupplierId = null);
 
 public sealed record StockCheckItemDto(
     int Id,
@@ -270,9 +419,9 @@ public sealed record StockCheckItemDto(
     string ProductName,
     string Sku,
     string Unit,
-    int SystemQty,
-    int ActualQty,
-    int DiffQty,
+    decimal SystemQty,
+    decimal ActualQty,
+    decimal DiffQty,
     string Reason);
 
 public sealed record StockCheckDto(
@@ -284,7 +433,7 @@ public sealed record StockCheckDto(
     string CreatedAt,
     IReadOnlyList<StockCheckItemDto> Items);
 
-public sealed record CreateStockCheckItemInput(int ProductId, int ActualQty, string Reason);
+public sealed record CreateStockCheckItemInput(int ProductId, decimal ActualQty, string Reason);
 public sealed record CreateStockCheckRequest(string Note, IReadOnlyList<CreateStockCheckItemInput> Items);
 
 public sealed record StockIssueItemDto(
@@ -294,7 +443,7 @@ public sealed record StockIssueItemDto(
     string ProductName,
     string Sku,
     string Unit,
-    int Quantity,
+    decimal Quantity,
     decimal UnitCost,
     decimal LineTotal,
     string? Reason = null);
@@ -309,21 +458,34 @@ public sealed record StockIssueDto(
     string Note,
     string CreatedAt,
     IReadOnlyList<StockIssueItemDto> Items,
-    string? SupplierName = null);
+    string? SupplierName = null,
+    int? SupplierId = null);
 
-public sealed record CreateStockIssueItemInput(int ProductId, int Quantity, string? Reason = null);
+public sealed record CreateStockIssueItemInput(int ProductId, decimal Quantity, string? Reason = null);
 
 public sealed record CreateStockIssueRequest(
     StockIssueType IssueType,
     string Note,
     IReadOnlyList<CreateStockIssueItemInput> Items,
-    string? SupplierName = null);
+    string? SupplierName = null,
+    int? SupplierId = null);
+
+public sealed record AuditLogDto(
+    int Id,
+    int? UserId,
+    string Username,
+    string Action,
+    string EntityType,
+    string EntityId,
+    string Details,
+    string CreatedAt);
 
 public sealed record PeriodSummaryDto(
     int OrdersCount,
     decimal Revenue,
     decimal Cogs = 0m,
-    decimal GrossProfit = 0m);
+    decimal GrossProfit = 0m,
+    decimal Refunds = 0m);
 
 public sealed record OverallSummaryDto(
     int OrdersCount,
@@ -331,12 +493,13 @@ public sealed record OverallSummaryDto(
     decimal AvgOrderValue,
     decimal Cogs = 0m,
     decimal GrossProfit = 0m,
-    decimal GrossMarginPercent = 0m);
+    decimal GrossMarginPercent = 0m,
+    decimal Refunds = 0m);
 
 public sealed record InventoryCountDto(int TotalActiveProducts, int LowStockCount);
 public sealed record PaymentBreakdownDto(PaymentMethod PaymentMethod, int OrdersCount, decimal TotalAmount);
-public sealed record TopProductDto(int ProductId, string ProductName, string Sku, string Unit, int TotalQty, decimal TotalRevenue);
-public sealed record LowStockProductDto(int Id, string Sku, string Name, string Unit, int StockQty, int MinStock, string CategoryName);
+public sealed record TopProductDto(int ProductId, string ProductName, string Sku, string Unit, decimal TotalQty, decimal TotalRevenue);
+public sealed record LowStockProductDto(int Id, string Sku, string Name, string Unit, decimal StockQty, decimal MinStock, string CategoryName);
 
 public sealed record ReportSummaryDto(
     PeriodSummaryDto Today,
@@ -352,6 +515,7 @@ public sealed record ReportSummaryDto(
     public decimal TotalCogs => Overall.Cogs;
     public decimal GrossProfit => Overall.GrossProfit;
     public decimal GrossMarginPercent => Overall.GrossMarginPercent;
+    public decimal TotalRefunds => Overall.Refunds;
     public decimal TodayRevenue => Today.Revenue;
     public decimal TodayCogs => Today.Cogs;
     public decimal TodayGrossProfit => Today.GrossProfit;

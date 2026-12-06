@@ -50,8 +50,8 @@
                     <DataGridTextColumn Header="Danh mục" Binding="{Binding CategoryName}" Width="125" />
                     <DataGridTextColumn Header="Giá nhập" Binding="{Binding CostPrice, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
                     <DataGridTextColumn Header="Giá bán" Binding="{Binding SalePrice, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
-                    <DataGridTextColumn Header="Tồn" Binding="{Binding StockQty}" Width="58" />
-                    <DataGridTextColumn Header="T.Thiểu" Binding="{Binding MinStock}" Width="64" />
+                    <DataGridTextColumn Header="Tồn" Binding="{Binding StockQty, StringFormat='0.###'}" Width="60" />
+                    <DataGridTextColumn Header="T.Thiểu" Binding="{Binding MinStock, StringFormat='0.###'}" Width="64" />
                     <DataGridCheckBoxColumn Header="Bán" Binding="{Binding IsActive, Mode=OneWay}" Width="50" />
                 </DataGrid.Columns>
             </DataGrid>
@@ -150,6 +150,53 @@
                                 Visibility="{Binding SelectedProduct, Converter={StaticResource NullToVisibilityConverter}}"
                                 Command="{Binding ToggleActiveCommand}"
                                 CommandParameter="{Binding SelectedProduct}" />
+
+                        <!-- Multi-Unit Conversion (ProductUnit) -->
+                        <StackPanel Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,12,0,0">
+                            <Separator Margin="0,0,0,10" />
+                            <TextBlock Text="Đơn vị quy đổi (Lốc / Thùng / Hộp)" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10">
+                                <StackPanel>
+                                    <DataGrid Style="{StaticResource ModernDataGrid}" Height="105" Margin="0,0,0,8"
+                                              ItemsSource="{Binding SelectedProductUnits}">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="ĐVT" Binding="{Binding UnitName}" Width="*" />
+                                            <DataGridTextColumn Header="HS" Binding="{Binding ConversionFactor, StringFormat='x0.###'}" Width="48" />
+                                            <DataGridTextColumn Header="Giá bán" Binding="{Binding UnitSalePrice, Converter={StaticResource CurrencyVndConverter}}" Width="82" />
+                                            <DataGridTemplateColumn Width="34">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <Button Content="×" Padding="4,0" Foreground="#DC2626" Background="Transparent" BorderThickness="0"
+                                                                Command="{Binding DataContext.DeleteProductUnitCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                CommandParameter="{Binding}" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="6" />
+                                            <ColumnDefinition Width="68" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding NewUnitName, UpdateSourceTrigger=PropertyChanged}" Tag="Tên ĐVT (VD: Thùng)" />
+                                        <TextBox Grid.Column="2" Style="{StaticResource ModernTextBox}" Text="{Binding NewUnitFactor, UpdateSourceTrigger=PropertyChanged}" Tag="Hệ số" />
+                                    </Grid>
+                                    <Grid Margin="0,0,0,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="6" />
+                                            <ColumnDefinition Width="95" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding NewUnitBarcode, UpdateSourceTrigger=PropertyChanged}" Tag="Mã vạch ĐVT (tùy chọn)" />
+                                        <TextBox Grid.Column="2" Style="{StaticResource ModernTextBox}" Text="{Binding NewUnitSalePrice, UpdateSourceTrigger=PropertyChanged}" Tag="Giá bán" />
+                                    </Grid>
+                                    <Button Content="+ Thêm đơn vị quy đổi" Style="{StaticResource SecondaryButton}" Padding="8,6"
+                                            Command="{Binding AddProductUnitCommand}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
 
                         <Separator Margin="0,14,0,10" />
                         <DockPanel Margin="0,0,0,6">

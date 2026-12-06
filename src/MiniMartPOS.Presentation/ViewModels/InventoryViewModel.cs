@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using System.IO;
+using System.Globalization;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -10,32 +10,42 @@ using MiniMartPOS.Core.Export;
 using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
 
-namespace MiniMartPOS.Desktop.ViewModels;
+namespace MiniMartPOS.Presentation.ViewModels;
 
-public sealed record DraftPoLine(int ProductId, string Sku, string ProductName, string Unit, int OrderedQty, decimal EstimatedUnitCost)
+public sealed record DraftPoLine(int ProductId, string Sku, string ProductName, string Unit, decimal OrderedQty, decimal EstimatedUnitCost)
 {
-    public decimal LineTotal => OrderedQty * EstimatedUnitCost;
+    public decimal LineTotal => Math.Round(OrderedQty * EstimatedUnitCost, 0, MidpointRounding.AwayFromZero);
 }
 
-public sealed record DraftReceiptLine(int ProductId, string Sku, string ProductName, string Unit, int Quantity, decimal UnitCost)
+public sealed record DraftReceiptLine(
+    int ProductId,
+    string Sku,
+    string ProductName,
+    string Unit,
+    decimal Quantity,
+    decimal UnitCost,
+    string? BatchCode = null,
+    DateTime? ExpiryDate = null)
 {
-    public decimal LineTotal => Quantity * UnitCost;
+    public decimal LineTotal => Math.Round(Quantity * UnitCost, 0, MidpointRounding.AwayFromZero);
+    public string ExpiryDisplay => ExpiryDate.HasValue ? ExpiryDate.Value.ToString("yyyy-MM-dd") : "—";
 }
 
-public sealed record DraftCheckLine(int ProductId, string Sku, string ProductName, string Unit, int SystemQty, int ActualQty, string Reason)
+public sealed record DraftCheckLine(int ProductId, string Sku, string ProductName, string Unit, decimal SystemQty, decimal ActualQty, string Reason)
 {
-    public int DiffQty => ActualQty - SystemQty;
+    public decimal DiffQty => Math.Round(ActualQty - SystemQty, 3, MidpointRounding.AwayFromZero);
 }
 
-public sealed record DraftIssueLine(int ProductId, string Sku, string ProductName, string Unit, int Quantity, decimal UnitCost, string Reason = "")
+public sealed record DraftIssueLine(int ProductId, string Sku, string ProductName, string Unit, decimal Quantity, decimal UnitCost, string Reason = "")
 {
-    public decimal LineTotal => Quantity * UnitCost;
+    public decimal LineTotal => Math.Round(Quantity * UnitCost, 0, MidpointRounding.AwayFromZero);
 }
 
 public sealed partial class InventoryViewModel : ObservableObject
 {
     private readonly IInventoryService _inventoryService;
     private readonly IProductService _productService;
+    private readonly ISupplierService _supplierService;
     private readonly IStoreSettingsService _storeSettingsService;
     private readonly SessionContext _session;
 
@@ -52,6 +62,9 @@ public sealed partial class InventoryViewModel : ObservableObject
 
     // --- BM02 Purchase Order State ---
     [ObservableProperty]
+    private SupplierDto? _poSelectedSupplier;
+
+    [ObservableProperty]
     private string _poSupplierName = string.Empty;
 
     [ObservableProperty]
@@ -64,7 +77,7 @@ public sealed partial class InventoryViewModel : ObservableObject
     private ProductDto? _poSelectedProduct;
 
     [ObservableProperty]
-    private int _poQty = 20;
+    private decimal _poQty = 20m;
 
     [ObservableProperty]
     private decimal _poEstimatedCost;
@@ -77,6 +90,9 @@ public sealed partial class InventoryViewModel : ObservableObject
     private PurchaseOrderDto? _selectedReceiptPo;
 
     [ObservableProperty]
+    private SupplierDto? _receiptSelectedSupplier;
+
+    [ObservableProperty]
     private string _supplierName = string.Empty;
 
     [ObservableProperty]
@@ -86,10 +102,16 @@ public sealed partial class InventoryViewModel : ObservableObject
     private ProductDto? _receiptSelectedProduct;
 
     [ObservableProperty]
-    private int _receiptQty = 10;
+    private decimal _receiptQty = 10m;
 
     [ObservableProperty]
     private decimal _receiptUnitCost;
+
+    [ObservableProperty]
+    private string _receiptBatchCode = string.Empty;
+
+    [ObservableProperty]
+    private string _receiptExpiryDateText = string.Empty;
 
     [ObservableProperty]
     private StockReceiptDto? _selectedReceipt;
@@ -102,7 +124,7 @@ public sealed partial class InventoryViewModel : ObservableObject
     private ProductDto? _checkSelectedProduct;
 
     [ObservableProperty]
-    private int _checkActualQty;
+    private decimal _checkActualQty;
 
     [ObservableProperty]
     private string _checkReason = string.Empty;
@@ -115,6 +137,9 @@ public sealed partial class InventoryViewModel : ObservableObject
     private StockIssueType _selectedIssueType = StockIssueType.EXPIRED;
 
     [ObservableProperty]
+    private SupplierDto? _issueSelectedSupplier;
+
+    [ObservableProperty]
     private string _issueSupplierName = string.Empty;
 
     [ObservableProperty]
@@ -124,7 +149,7 @@ public sealed partial class InventoryViewModel : ObservableObject
     private ProductDto? _issueSelectedProduct;
 
     [ObservableProperty]
-    private int _issueQty = 1;
+    private decimal _issueQty = 1m;
 
     [ObservableProperty]
     private string _issueLineReason = string.Empty;
@@ -132,7 +157,13 @@ public sealed partial class InventoryViewModel : ObservableObject
     [ObservableProperty]
     private StockIssueDto? _selectedIssue;
 
+    // --- FEFO Expiring Batches ---
+    [ObservableProperty]
+    private int _expiringWithinDays = 30;
+
     public ObservableCollection<ProductDto> Products { get; } = [];
+    public ObservableCollection<SupplierDto> Suppliers { get; } = [];
+    public ObservableCollection<ProductBatchDto> ExpiringBatches { get; } = [];
 
     public ObservableCollection<DraftPoLine> DraftPoLines { get; } = [];
     public ObservableCollection<PurchaseOrderDto> PurchaseOrders { get; } = [];
@@ -152,6 +183,8 @@ public sealed partial class InventoryViewModel : ObservableObject
     public decimal DraftPoTotal => DraftPoLines.Sum(x => x.LineTotal);
     public decimal DraftReceiptTotal => DraftReceiptLines.Sum(x => x.LineTotal);
     public decimal DraftIssueTotal => DraftIssueLines.Sum(x => x.LineTotal);
+    public int ExpiringCount => ExpiringBatches.Count;
+    public bool HasExpiringBatches => ExpiringBatches.Count > 0;
 
     public bool CanReadReceipts => _session.HasReadAccess(AppFunction.STOCK_RECEIPT);
     public bool CanCreateReceipts => _session.HasExecuteAccess(AppFunction.STOCK_RECEIPT);
@@ -167,11 +200,13 @@ public sealed partial class InventoryViewModel : ObservableObject
     public InventoryViewModel(
         IInventoryService inventoryService,
         IProductService productService,
+        ISupplierService supplierService,
         IStoreSettingsService storeSettingsService,
         SessionContext session)
     {
         _inventoryService = inventoryService;
         _productService = productService;
+        _supplierService = supplierService;
         _storeSettingsService = storeSettingsService;
         _session = session;
     }
@@ -185,7 +220,7 @@ public sealed partial class InventoryViewModel : ObservableObject
         {
             _storeInfo = (await _storeSettingsService.GetAsync()).ToStoreInfo();
         }
-        catch (AppException)
+        catch (Exception)
         {
             _storeInfo = StoreConfig.Default;
         }
@@ -208,9 +243,9 @@ public sealed partial class InventoryViewModel : ObservableObject
                 CheckSelectedProduct = Products.FirstOrDefault(p => p.Id == prevCheckProdId) ?? Products.FirstOrDefault();
                 IssueSelectedProduct = Products.FirstOrDefault(p => p.Id == prevIssueProdId) ?? Products.FirstOrDefault();
             }
-            catch (AppException ex)
+            catch (Exception ex)
             {
-                errors.Add(ex.Message);
+                errors.Add(ViewModelErrorHelper.Format(ex));
             }
         }
 
@@ -218,6 +253,10 @@ public sealed partial class InventoryViewModel : ObservableObject
         {
             try
             {
+                var sups = await _supplierService.GetAllAsync(activeOnly: true);
+                Suppliers.Clear();
+                foreach (var s in sups) Suppliers.Add(s);
+
                 var prevPoId = SelectedPurchaseOrder?.Id;
                 var pos = await _inventoryService.GetPurchaseOrdersAsync();
                 PurchaseOrders.Clear();
@@ -237,9 +276,9 @@ public sealed partial class InventoryViewModel : ObservableObject
                 foreach (var r in receipts) Receipts.Add(r);
                 SelectedReceipt = Receipts.FirstOrDefault();
             }
-            catch (AppException ex)
+            catch (Exception ex)
             {
-                errors.Add(ex.Message);
+                errors.Add(ViewModelErrorHelper.Format(ex));
             }
         }
 
@@ -252,9 +291,9 @@ public sealed partial class InventoryViewModel : ObservableObject
                 foreach (var c in checks) StockChecks.Add(c);
                 SelectedCheck = StockChecks.FirstOrDefault();
             }
-            catch (AppException ex)
+            catch (Exception ex)
             {
-                errors.Add(ex.Message);
+                errors.Add(ViewModelErrorHelper.Format(ex));
             }
         }
 
@@ -267,16 +306,52 @@ public sealed partial class InventoryViewModel : ObservableObject
                 foreach (var i in issues) StockIssues.Add(i);
                 SelectedIssue = StockIssues.FirstOrDefault();
             }
-            catch (AppException ex)
+            catch (Exception ex)
             {
-                errors.Add(ex.Message);
+                errors.Add(ViewModelErrorHelper.Format(ex));
             }
         }
+
+        await RefreshExpiringBatchesAsync();
 
         if (errors.Count > 0)
         {
             ErrorMessage = string.Join(" | ", errors);
         }
+    }
+
+    [RelayCommand]
+    public async Task RefreshExpiringBatchesAsync()
+    {
+        try
+        {
+            var batches = await _inventoryService.GetExpiringBatchesAsync(ExpiringWithinDays);
+            ExpiringBatches.Clear();
+            foreach (var b in batches) ExpiringBatches.Add(b);
+            OnPropertyChanged(nameof(ExpiringCount));
+            OnPropertyChanged(nameof(HasExpiringBatches));
+        }
+        catch (Exception)
+        {
+            ExpiringBatches.Clear();
+            OnPropertyChanged(nameof(ExpiringCount));
+            OnPropertyChanged(nameof(HasExpiringBatches));
+        }
+    }
+
+    partial void OnPoSelectedSupplierChanged(SupplierDto? value)
+    {
+        if (value is not null) PoSupplierName = value.Name;
+    }
+
+    partial void OnReceiptSelectedSupplierChanged(SupplierDto? value)
+    {
+        if (value is not null) SupplierName = value.Name;
+    }
+
+    partial void OnIssueSelectedSupplierChanged(SupplierDto? value)
+    {
+        if (value is not null) IssueSupplierName = value.Name;
     }
 
     partial void OnPoSelectedProductChanged(ProductDto? value)
@@ -294,6 +369,7 @@ public sealed partial class InventoryViewModel : ObservableObject
     {
         if (value is null) return;
         SupplierName = value.SupplierName;
+        ReceiptSelectedSupplier = Suppliers.FirstOrDefault(s => s.Id == value.SupplierId);
         ReceiptNote = $"Nhập theo đơn đặt {value.OrderCode}";
         DraftReceiptLines.Clear();
         foreach (var item in value.Items)
@@ -334,7 +410,7 @@ public sealed partial class InventoryViewModel : ObservableObject
         DraftPoLines.Clear();
         foreach (var p in lowStock)
         {
-            var suggestedQty = Math.Max(10, (p.MinStock * 2) - p.StockQty);
+            var suggestedQty = Math.Max(10m, (p.MinStock * 2m) - p.StockQty);
             DraftPoLines.Add(new DraftPoLine(p.Id, p.Sku, p.Name, p.Unit, suggestedQty, p.CostPrice));
         }
         OnPropertyChanged(nameof(DraftPoTotal));
@@ -346,12 +422,12 @@ public sealed partial class InventoryViewModel : ObservableObject
     {
         ErrorMessage = null;
         if (PoSelectedProduct is null) return;
-        if (PoQty <= 0)
+        if (PoQty <= 0m)
         {
             ErrorMessage = "Số lượng đặt phải > 0";
             return;
         }
-        if (PoEstimatedCost < 0)
+        if (PoEstimatedCost < 0m)
         {
             ErrorMessage = "Đơn giá dự kiến phải >= 0";
             return;
@@ -386,10 +462,12 @@ public sealed partial class InventoryViewModel : ObservableObject
                 PoSupplierName,
                 string.IsNullOrWhiteSpace(PoExpectedDate) ? null : PoExpectedDate.Trim(),
                 PoNote,
-                DraftPoLines.Select(l => new CreatePurchaseOrderItemInput(l.ProductId, l.OrderedQty, l.EstimatedUnitCost)).ToList());
+                DraftPoLines.Select(l => new CreatePurchaseOrderItemInput(l.ProductId, l.OrderedQty, l.EstimatedUnitCost)).ToList(),
+                SupplierId: PoSelectedSupplier?.Id);
 
             var created = await _inventoryService.CreatePurchaseOrderAsync(req);
             DraftPoLines.Clear();
+            PoSelectedSupplier = null;
             PoSupplierName = string.Empty;
             PoExpectedDate = string.Empty;
             PoNote = string.Empty;
@@ -397,9 +475,9 @@ public sealed partial class InventoryViewModel : ObservableObject
             StatusMessage = $"Đã lập Đơn đặt nhập hàng {created.OrderCode} (Trạng thái: Nháp)";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi lập Đơn đặt BM02");
         }
     }
 
@@ -415,9 +493,9 @@ public sealed partial class InventoryViewModel : ObservableObject
             StatusMessage = $"Đã duyệt Đơn đặt {updated.OrderCode} (APPROVED)";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi duyệt Đơn đặt");
         }
     }
 
@@ -433,9 +511,9 @@ public sealed partial class InventoryViewModel : ObservableObject
             StatusMessage = $"Đã hủy Đơn đặt {updated.OrderCode}";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi hủy Đơn đặt");
         }
     }
 
@@ -459,24 +537,41 @@ public sealed partial class InventoryViewModel : ObservableObject
     {
         ErrorMessage = null;
         if (ReceiptSelectedProduct is null) return;
-        if (ReceiptQty <= 0)
+        if (ReceiptQty <= 0m)
         {
             ErrorMessage = "Số lượng nhập phải > 0";
             return;
         }
-        if (ReceiptUnitCost < 0)
+        if (ReceiptUnitCost < 0m)
         {
             ErrorMessage = "Đơn giá nhập phải >= 0";
             return;
         }
 
+        DateTime? parsedExpiry = null;
+        var cleanExpiry = ReceiptExpiryDateText?.Trim();
+        if (!string.IsNullOrEmpty(cleanExpiry))
+        {
+            if (!DateTime.TryParseExact(cleanExpiry, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+            {
+                ErrorMessage = "Hạn sử dụng (HSD) phải có định dạng yyyy-MM-dd (VD: 2027-06-30)";
+                return;
+            }
+            parsedExpiry = dt;
+        }
+
+        var cleanBatch = string.IsNullOrWhiteSpace(ReceiptBatchCode) ? null : ReceiptBatchCode.Trim();
         DraftReceiptLines.Add(new DraftReceiptLine(
             ReceiptSelectedProduct.Id,
             ReceiptSelectedProduct.Sku,
             ReceiptSelectedProduct.Name,
             ReceiptSelectedProduct.Unit,
             ReceiptQty,
-            ReceiptUnitCost));
+            ReceiptUnitCost,
+            cleanBatch,
+            parsedExpiry));
+        ReceiptBatchCode = string.Empty;
+        ReceiptExpiryDateText = string.Empty;
         OnPropertyChanged(nameof(DraftReceiptTotal));
     }
 
@@ -498,21 +593,24 @@ public sealed partial class InventoryViewModel : ObservableObject
             var req = new CreateStockReceiptRequest(
                 SupplierName,
                 ReceiptNote,
-                DraftReceiptLines.Select(l => new CreateStockReceiptItemInput(l.ProductId, l.Quantity, l.UnitCost)).ToList(),
-                PurchaseOrderId: SelectedReceiptPo?.Id);
+                DraftReceiptLines.Select(l => new CreateStockReceiptItemInput(
+                    l.ProductId, l.Quantity, l.UnitCost, l.BatchCode, l.ExpiryDate)).ToList(),
+                PurchaseOrderId: SelectedReceiptPo?.Id,
+                SupplierId: ReceiptSelectedSupplier?.Id);
 
             var created = await _inventoryService.CreateReceiptAsync(req);
             DraftReceiptLines.Clear();
             SelectedReceiptPo = null;
+            ReceiptSelectedSupplier = null;
             SupplierName = string.Empty;
             ReceiptNote = string.Empty;
             OnPropertyChanged(nameof(DraftReceiptTotal));
-            StatusMessage = $"Đã lưu phiếu nhập kho {created.ReceiptCode} và cập nhật tồn kho / giá vốn bình quân";
+            StatusMessage = $"Đã lưu phiếu nhập kho {created.ReceiptCode}, tạo lô FEFO và cập nhật giá vốn bình quân";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi lưu phiếu nhập BM03");
         }
     }
 
@@ -530,7 +628,7 @@ public sealed partial class InventoryViewModel : ObservableObject
     {
         ErrorMessage = null;
         if (CheckSelectedProduct is null) return;
-        if (CheckActualQty < 0)
+        if (CheckActualQty < 0m)
         {
             ErrorMessage = "Số lượng thực tế phải >= 0";
             return;
@@ -574,9 +672,9 @@ public sealed partial class InventoryViewModel : ObservableObject
             StatusMessage = $"Đã lưu phiếu kiểm kho {created.CheckCode} và cân bằng tồn thực tế";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi lưu phiếu kiểm kho BM04");
         }
     }
 
@@ -594,7 +692,7 @@ public sealed partial class InventoryViewModel : ObservableObject
     {
         ErrorMessage = null;
         if (IssueSelectedProduct is null) return;
-        if (IssueQty <= 0)
+        if (IssueQty <= 0m)
         {
             ErrorMessage = "Số lượng xuất phải > 0";
             return;
@@ -631,19 +729,21 @@ public sealed partial class InventoryViewModel : ObservableObject
                 SelectedIssueType,
                 IssueNote,
                 DraftIssueLines.Select(l => new CreateStockIssueItemInput(l.ProductId, l.Quantity, string.IsNullOrWhiteSpace(l.Reason) ? null : l.Reason)).ToList(),
-                SupplierName: string.IsNullOrWhiteSpace(IssueSupplierName) ? null : IssueSupplierName.Trim());
+                SupplierName: string.IsNullOrWhiteSpace(IssueSupplierName) ? null : IssueSupplierName.Trim(),
+                SupplierId: IssueSelectedSupplier?.Id);
 
             var created = await _inventoryService.CreateStockIssueAsync(req);
             DraftIssueLines.Clear();
+            IssueSelectedSupplier = null;
             IssueSupplierName = string.Empty;
             IssueNote = string.Empty;
             OnPropertyChanged(nameof(DraftIssueTotal));
-            StatusMessage = $"Đã lưu phiếu xuất hàng {created.IssueCode} và trừ tồn kho";
+            StatusMessage = $"Đã lưu phiếu xuất hàng {created.IssueCode} và trừ kho theo FEFO";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi lưu phiếu xuất BM05");
         }
     }
 

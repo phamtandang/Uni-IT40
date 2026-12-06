@@ -1,0 +1,114 @@
+<UserControl x:Class="MiniMartPOS.Wpf.Views.ShiftsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="4.6*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="7.4*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Left: Open Shift OR Current Shift Reconciliation & Close -->
+        <Border Grid.Column="0" Style="{StaticResource CardBorder}" Padding="16">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Quản lý Ca làm việc &amp; Két tiền" FontSize="15.5" FontWeight="Bold" Margin="0,0,0,10" />
+
+                    <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,8"
+                            Visibility="{Binding ErrorMessage, Converter={StaticResource NullToVisibilityConverter}}">
+                        <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" TextWrapping="Wrap" FontSize="12" />
+                    </Border>
+                    <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,8"
+                            Visibility="{Binding StatusMessage, Converter={StaticResource NullToVisibilityConverter}}">
+                        <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" TextWrapping="Wrap" FontSize="12" />
+                    </Border>
+
+                    <!-- Open New Shift Panel -->
+                    <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="14"
+                            Visibility="{Binding NoOpenShift, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel IsEnabled="{Binding CanOperateShift}">
+                            <TextBlock Text="Chưa có ca làm việc đang mở" FontWeight="Bold" Foreground="#0F172A" Margin="0,0,0,6" />
+                            <TextBlock Text="Nhập số tiền mặt đầu ca (tiền lẻ chuẩn bị trong két) để bắt đầu bán hàng." FontSize="12" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                            <TextBlock Text="Tiền mặt đầu ca (đ) *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding OpeningCash, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+
+                            <TextBlock Text="Ghi chú mở ca" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding OpenNote, UpdateSourceTrigger=PropertyChanged}" Tag="VD: Ca sáng..." Margin="0,0,0,12" />
+
+                            <Button Content="Mở ca làm việc mới" Style="{StaticResource PrimaryButton}" Height="40" Command="{Binding OpenShiftCommand}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Current Open Shift Summary & Close Form -->
+                    <StackPanel Visibility="{Binding HasOpenShift, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="{Binding CurrentOpenShift.ShiftCode, StringFormat='CA ĐANG MỞ: {0}'}" FontWeight="Bold" FontSize="14" Foreground="#065F46" />
+                                <TextBlock Text="{Binding CurrentOpenShift.OpenedByName, StringFormat='Nhân viên mở ca: {0}'}" FontSize="12" Margin="0,3,0,0" />
+                                <TextBlock Text="{Binding CurrentOpenShift.OpenedAt, StringFormat='Thời gian mở: {0}'}" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,4"><TextBlock Text="Tiền đầu ca:" /><TextBlock Text="{Binding CurrentOpenShift.OpeningCash, Converter={StaticResource CurrencyVndConverter}}" FontWeight="SemiBold" HorizontalAlignment="Right" /></DockPanel>
+                                <DockPanel Margin="0,0,0,4"><TextBlock Text="Doanh thu tiền mặt:" /><TextBlock Text="{Binding CurrentOpenShift.TotalCashSales, Converter={StaticResource CurrencyVndConverter}}" FontWeight="SemiBold" Foreground="#059669" HorizontalAlignment="Right" /></DockPanel>
+                                <DockPanel Margin="0,0,0,4"><TextBlock Text="Doanh thu CK / MoMo / Thẻ:" /><TextBlock Text="{Binding CurrentOpenShift.TotalNonCashSales, Converter={StaticResource CurrencyVndConverter}}" FontWeight="SemiBold" Foreground="#0284C7" HorizontalAlignment="Right" /></DockPanel>
+                                <DockPanel Margin="0,0,0,4"><TextBlock Text="Hoàn tiền mặt (Trả hàng):" /><TextBlock Text="{Binding CurrentOpenShift.TotalCashRefunds, Converter={StaticResource CurrencyVndConverter}}" FontWeight="SemiBold" Foreground="#DC2626" HorizontalAlignment="Right" /></DockPanel>
+                                <Separator Margin="0,6" />
+                                <DockPanel><TextBlock Text="TIỀN MẶT KỲ VỌNG TRONG KÉT:" FontWeight="Bold" /><TextBlock Text="{Binding CurrentOpenShift.ExpectedCash, Converter={StaticResource CurrencyVndConverter}}" FontWeight="Bold" FontSize="15" Foreground="#065F46" HorizontalAlignment="Right" /></DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel IsEnabled="{Binding CanOperateShift}">
+                            <TextBlock Text="Tiền mặt thực kiểm cuối ca (đ) *" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding ActualCash, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" />
+
+                            <DockPanel Margin="0,0,0,10">
+                                <TextBlock Text="Chênh lệch dự kiến (Thực − Kỳ vọng):" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding PreviewVariance, Converter={StaticResource CurrencyVndConverter}}" FontWeight="Bold" Foreground="#D97706" HorizontalAlignment="Right" />
+                            </DockPanel>
+
+                            <TextBlock Text="Ghi chú chốt ca" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding CloseNote, UpdateSourceTrigger=PropertyChanged}" Tag="Ghi chú bàn giao..." Margin="0,0,0,12" />
+
+                            <Button Content="Chốt ca &amp; Đối soát két tiền" Style="{StaticResource DangerButton}" Height="40" Command="{Binding CloseShiftCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <!-- Right: Shift History -->
+        <Border Grid.Column="2" Style="{StaticResource CardBorder}" Padding="16">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                    <TextBlock Text="Lịch sử Ca làm việc" FontSize="15.5" FontWeight="Bold" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <TextBox Width="110" Style="{StaticResource ModernTextBox}" Text="{Binding FromDateText, UpdateSourceTrigger=PropertyChanged}" Tag="Từ yyyy-MM-dd" Margin="0,0,6,0" />
+                        <TextBox Width="110" Style="{StaticResource ModernTextBox}" Text="{Binding ToDateText, UpdateSourceTrigger=PropertyChanged}" Tag="Đến yyyy-MM-dd" Margin="0,0,6,0" />
+                        <Button Content="Lọc" Style="{StaticResource PrimaryButton}" Command="{Binding LoadCommand}" Margin="0,0,6,0" />
+                        <Button Content="Tất cả" Style="{StaticResource SecondaryButton}" Command="{Binding ClearFilterCommand}" />
+                    </StackPanel>
+                </DockPanel>
+
+                <DataGrid Grid.Row="1" Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding ShiftHistory}">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Mã ca" Binding="{Binding ShiftCode}" Width="125" />
+                        <DataGridTextColumn Header="Thu ngân" Binding="{Binding OpenedByName}" Width="*" />
+                        <DataGridTextColumn Header="Đầu ca" Binding="{Binding OpeningCash, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
+                        <DataGridTextColumn Header="TM kỳ vọng" Binding="{Binding ExpectedCash, Converter={StaticResource CurrencyVndConverter}}" Width="100" />
+                        <DataGridTextColumn Header="Thực kiểm" Binding="{Binding ActualCash, Converter={StaticResource CurrencyVndConverter}}" Width="100" />
+                        <DataGridTextColumn Header="Chênh lệch" Binding="{Binding VarianceCash, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
+                        <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status, Converter={StaticResource ShiftStatusViConverter}}" Width="95" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

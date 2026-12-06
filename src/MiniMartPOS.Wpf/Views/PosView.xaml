@@ -166,6 +166,28 @@
                         <TextBox Grid.Column="1" Style="{StaticResource ModernTextBox}" Text="{Binding DiscountAmount, UpdateSourceTrigger=PropertyChanged}" HorizontalContentAlignment="Right" />
                     </Grid>
 
+                    <!-- Loyalty Point Redemption -->
+                    <Border Background="#F0FDF4" BorderBrush="#BBF7D0" BorderThickness="1" CornerRadius="6" Padding="8,6" Margin="0,0,0,6"
+                            Visibility="{Binding HasSelectedCustomer, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel>
+                            <Grid Margin="0,0,0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="70" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding MaxRedeemablePoints, StringFormat='Đổi điểm (tối đa {0}):'}" VerticalAlignment="Center" FontSize="11.5" Foreground="#065F46" FontWeight="SemiBold" />
+                                <TextBox Grid.Column="1" Height="26" Padding="6,2" Text="{Binding PointsToRedeem, UpdateSourceTrigger=PropertyChanged}" HorizontalContentAlignment="Right" />
+                                <Button Grid.Column="3" Content="Tối đa" Style="{StaticResource SecondaryButton}" Padding="6,2" FontSize="11" Command="{Binding UseMaxPointsCommand}" />
+                            </Grid>
+                            <DockPanel>
+                                <TextBlock Text="Giảm từ điểm (1đ = 1.000đ):" FontSize="11" Foreground="#047857" />
+                                <TextBlock Text="{Binding PointsDiscountAmount, Converter={StaticResource CurrencyVndConverter}, StringFormat='-{0}'}" FontSize="11.5" FontWeight="Bold" Foreground="#047857" HorizontalAlignment="Right" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
                     <Grid Margin="0,2,0,10">
                         <TextBlock Text="TỔNG TRẢ (Không gồm VAT · HKD):" FontWeight="Bold" FontSize="13.5" />
                         <TextBlock Text="{Binding TotalAmount, Converter={StaticResource CurrencyVndConverter}}" FontWeight="Bold" FontSize="17" Foreground="#047857" HorizontalAlignment="Right" />
@@ -174,13 +196,13 @@
                     <TextBlock Text="Phương thức thanh toán:" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6" />
                     <UniformGrid Columns="4" Margin="0,0,0,10">
                         <Button Content="Tiền mặt" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0" Padding="4,6" FontSize="11.5"
-                                Command="{Binding SetPaymentMethodCommand}" CommandParameter="{x:Static ent:PaymentMethod.CASH}" />
+                                Command="{Binding SetPaymentMethodCommand}" CommandParameter="CASH" />
                         <Button Content="VietQR" Style="{StaticResource SecondaryButton}" Margin="2,0,2,0" Padding="4,6" FontSize="11.5"
-                                Command="{Binding SetPaymentMethodCommand}" CommandParameter="{x:Static ent:PaymentMethod.TRANSFER}" />
+                                Command="{Binding SetPaymentMethodCommand}" CommandParameter="TRANSFER" />
                         <Button Content="Ví MoMo" Style="{StaticResource SecondaryButton}" Margin="2,0,2,0" Padding="4,6" FontSize="11.5"
-                                Command="{Binding SetPaymentMethodCommand}" CommandParameter="{x:Static ent:PaymentMethod.MOMO}" />
+                                Command="{Binding SetPaymentMethodCommand}" CommandParameter="MOMO" />
                         <Button Content="Thẻ" Style="{StaticResource SecondaryButton}" Margin="4,0,0,0" Padding="4,6" FontSize="11.5"
-                                Command="{Binding SetPaymentMethodCommand}" CommandParameter="{x:Static ent:PaymentMethod.CARD}" />
+                                Command="{Binding SetPaymentMethodCommand}" CommandParameter="CARD" />
                     </UniformGrid>
 
                     <TextBlock Text="{Binding SelectedPaymentMethod, Converter={StaticResource PaymentMethodViConverter}, StringFormat='Đang chọn: {0}'}"
@@ -232,17 +254,22 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Product.Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                            <TextBlock Text="{Binding Product.SalePrice, Converter={StaticResource CurrencyVndConverter}}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                <TextBlock Text="{Binding UnitPrice, Converter={StaticResource CurrencyVndConverter}}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                                                <ComboBox Margin="6,0,0,0" Height="22" FontSize="11" Padding="4,1"
+                                                          ItemsSource="{Binding UnitOptions}" SelectedItem="{Binding SelectedUnit}" DisplayMemberPath="DisplayLabel"
+                                                          Visibility="{Binding HasMultipleUnits, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            </StackPanel>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Content="-" Width="26" Height="26" Style="{StaticResource SecondaryButton}" Padding="0"
+                                            <Button Content="-" Width="24" Height="26" Style="{StaticResource SecondaryButton}" Padding="0"
                                                     Command="{Binding DataContext.DecreaseQtyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}" />
-                                            <TextBlock Text="{Binding Quantity}" Width="28" TextAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" />
-                                            <Button Content="+" Width="26" Height="26" Style="{StaticResource SecondaryButton}" Padding="0"
+                                            <TextBox Text="{Binding Quantity, UpdateSourceTrigger=PropertyChanged}" Width="44" Height="26" TextAlignment="Center" VerticalContentAlignment="Center" FontWeight="Bold" Margin="2,0" />
+                                            <Button Content="+" Width="24" Height="26" Style="{StaticResource SecondaryButton}" Padding="0"
                                                     Command="{Binding DataContext.IncreaseQtyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}" />
-                                            <TextBlock Text="{Binding LineTotal, Converter={StaticResource CurrencyVndConverter}}" Width="84" TextAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" Margin="6,0" />
+                                            <TextBlock Text="{Binding LineTotal, Converter={StaticResource CurrencyVndConverter}}" Width="82" TextAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" Margin="6,0" />
                                             <Button Content="×" Width="24" Height="26" Style="{StaticResource SecondaryButton}" Padding="0" Foreground="#DC2626"
                                                     Command="{Binding DataContext.RemoveFromCartCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                     CommandParameter="{Binding}" />

@@ -12,7 +12,8 @@
                         <TextBlock Text="Đến:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource TextMutedBrush}" />
                         <TextBox Width="115" Style="{StaticResource ModernTextBox}" Text="{Binding ToDateText, UpdateSourceTrigger=PropertyChanged}" ToolTip="yyyy-MM-dd" Margin="0,0,8,0" />
                         <Button Content="Lọc" Style="{StaticResource PrimaryButton}" Command="{Binding LoadCommand}" Margin="0,0,6,0" />
-                        <Button Content="Tất cả" Style="{StaticResource SecondaryButton}" Command="{Binding ClearDateFilterCommand}" />
+                        <Button Content="Tất cả" Style="{StaticResource SecondaryButton}" Command="{Binding ClearDateFilterCommand}" Margin="0,0,6,0" />
+                        <Button Content="Xuất S1-HKD (TT 88/2021)" Style="{StaticResource PrimaryButton}" Command="{Binding ExportS1HkdCommand}" />
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="Báo cáo Doanh thu, Giá vốn (COGS) &amp; Lợi nhuận gộp" FontSize="15.5" FontWeight="Bold" />
@@ -24,6 +25,10 @@
             <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,12"
                     Visibility="{Binding ErrorMessage, Converter={StaticResource NullToVisibilityConverter}}">
                 <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" TextWrapping="Wrap" FontSize="12.5" />
+            </Border>
+            <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,12"
+                    Visibility="{Binding StatusMessage, Converter={StaticResource NullToVisibilityConverter}}">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" TextWrapping="Wrap" FontSize="12.5" />
             </Border>
 
             <!-- KPI Cards Row 1 (Revenue, COGS, Gross Profit, Low Stock) -->
@@ -149,6 +154,26 @@
                     </StackPanel>
                 </Border>
             </Grid>
+
+            <!-- FEFO Expiring Batches Warning -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,14,0,0">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <TextBlock Text="{Binding ExpiringBatchCount, StringFormat='Cảnh báo Lô hàng cận date / hết hạn trong 30 ngày (FEFO — {0} lô)'}"
+                                   FontSize="14" FontWeight="Bold" Foreground="#B45309" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding ExpiringBatches}" Height="180">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Mã lô" Binding="{Binding BatchCode}" Width="135" />
+                            <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="75" />
+                            <DataGridTextColumn Header="Tên sản phẩm" Binding="{Binding ProductName}" Width="*" />
+                            <DataGridTextColumn Header="Hạn sử dụng (HSD)" Binding="{Binding ExpiryDate, StringFormat='yyyy-MM-dd'}" Width="125" />
+                            <DataGridTextColumn Header="Còn (ngày)" Binding="{Binding DaysUntilExpiry}" Width="85" />
+                            <DataGridTextColumn Header="Tồn lô" Binding="{Binding RemainingQty, StringFormat='0.###'}" Width="75" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

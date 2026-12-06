@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+        xmlns:vm="clr-namespace:MiniMartPOS.Presentation.ViewModels;assembly=MiniMartPOS.Presentation"
         x:Class="MiniMartPOS.Desktop.Windows.LoginWindow"
         x:DataType="vm:LoginViewModel"
         Title="Đăng nhập — MiniMartPOS (.NET 10 Desktop)"

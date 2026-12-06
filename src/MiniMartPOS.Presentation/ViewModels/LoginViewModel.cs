@@ -1,10 +1,9 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MiniMartPOS.Core.DTOs;
-using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
 
-namespace MiniMartPOS.Desktop.ViewModels;
+namespace MiniMartPOS.Presentation.ViewModels;
 
 public sealed partial class LoginViewModel : ObservableObject
 {
@@ -60,13 +59,9 @@ public sealed partial class LoginViewModel : ObservableObject
             var user = await _authService.LoginAsync(Username, Password);
             LoginSucceeded?.Invoke(user);
         }
-        catch (AppException ex)
-        {
-            ErrorMessage = ex.Message;
-        }
         catch (Exception ex)
         {
-            ErrorMessage = $"Lỗi đăng nhập: {ex.Message}";
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi đăng nhập");
         }
         finally
         {

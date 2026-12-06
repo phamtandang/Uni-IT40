@@ -1,9 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
 
-namespace MiniMartPOS.Desktop.ViewModels;
+namespace MiniMartPOS.Presentation.ViewModels;
 
 public sealed partial class ChangePasswordViewModel : ObservableObject
 {
@@ -54,7 +53,7 @@ public sealed partial class ChangePasswordViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task SubmitAsync()
+    public async Task SubmitAsync()
     {
         ErrorMessage = null;
         if (string.IsNullOrEmpty(CurrentPassword))
@@ -85,13 +84,9 @@ public sealed partial class ChangePasswordViewModel : ObservableObject
             PasswordChanged = true;
             Succeeded?.Invoke();
         }
-        catch (AppException ex)
-        {
-            ErrorMessage = ex.Message;
-        }
         catch (Exception ex)
         {
-            ErrorMessage = $"Lỗi đổi mật khẩu: {ex.Message}";
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi đổi mật khẩu");
         }
         finally
         {

@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using MiniMartPOS.Core.DTOs;
-using MiniMartPOS.Wpf.ViewModels;
+using MiniMartPOS.Presentation.ViewModels;
 
 namespace MiniMartPOS.Wpf.Views;
 

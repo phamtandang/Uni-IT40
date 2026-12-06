@@ -97,8 +97,9 @@ public static class ReceiptDocumentBuilder
         foreach (var item in order.Items)
         {
             var row = new TableRow();
-            row.Cells.Add(MakeCell(item.ProductName, TextAlignment.Left));
-            row.Cells.Add(MakeCell(item.Quantity.ToString(ViCulture), TextAlignment.Center));
+            var unitSuffix = !string.IsNullOrWhiteSpace(item.UnitName) ? $" ({item.UnitName})" : string.Empty;
+            row.Cells.Add(MakeCell(item.ProductName + unitSuffix, TextAlignment.Left));
+            row.Cells.Add(MakeCell(item.Quantity.ToString("0.###", ViCulture), TextAlignment.Center));
             row.Cells.Add(MakeCell(FormatNumber(item.UnitPrice), TextAlignment.Right));
             row.Cells.Add(MakeCell(FormatNumber(item.LineTotal), TextAlignment.Right, true));
             itemsGroup.Rows.Add(row);
@@ -117,6 +118,10 @@ public static class ReceiptDocumentBuilder
 
         AddMetaRow(totGroup, "Tạm tính:", FormatVnd(order.Subtotal), alignRight: true);
         AddMetaRow(totGroup, "Giảm giá:", $"-{FormatVnd(order.DiscountAmount)}", alignRight: true);
+        if (order.PointsDiscountAmount > 0)
+        {
+            AddMetaRow(totGroup, $"Đổi {order.PointsRedeemed} điểm:", $"-{FormatVnd(order.PointsDiscountAmount)}", alignRight: true);
+        }
         AddMetaRow(totGroup, "Không gồm thuế GTGT (HKD):", "0 đ", alignRight: true);
         AddMetaRow(totGroup, "TỔNG THANH TOÁN:", FormatVnd(order.TotalAmount), boldValue: true, boldLabel: true, alignRight: true, fontSize: baseFont + 1.5);
         AddMetaRow(totGroup, "Khách trả:", FormatVnd(order.AmountPaid), alignRight: true);

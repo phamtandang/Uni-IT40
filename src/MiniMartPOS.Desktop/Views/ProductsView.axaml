@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+             xmlns:vm="clr-namespace:MiniMartPOS.Presentation.ViewModels;assembly=MiniMartPOS.Presentation"
              x:Class="MiniMartPOS.Desktop.Views.ProductsView"
              x:DataType="vm:ProductsViewModel">
   <Grid ColumnDefinitions="7*,4.2*" ColumnSpacing="16">
@@ -30,8 +30,8 @@
             <DataGridTextColumn Header="Danh mục" Binding="{Binding CategoryName}" Width="Auto" />
             <DataGridTextColumn Header="Giá nhập" Binding="{Binding CostPrice, Converter={StaticResource VndConv}}" Width="Auto" />
             <DataGridTextColumn Header="Giá bán" Binding="{Binding SalePrice, Converter={StaticResource VndConv}}" Width="Auto" />
-            <DataGridTextColumn Header="Tồn" Binding="{Binding StockQty}" Width="Auto" />
-            <DataGridTextColumn Header="Min" Binding="{Binding MinStock}" Width="Auto" />
+            <DataGridTextColumn Header="Tồn" Binding="{Binding StockQty, StringFormat='0.###'}" Width="Auto" />
+            <DataGridTextColumn Header="Min" Binding="{Binding MinStock, StringFormat='0.###'}" Width="Auto" />
             <DataGridTextColumn Header="Trạng thái" Binding="{Binding IsActive, Converter={StaticResource ActiveTextConv}}" Width="Auto" />
           </DataGrid.Columns>
         </DataGrid>
@@ -130,6 +130,47 @@
                     CommandParameter="{Binding SelectedProduct}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
           </Grid>
+
+          <!-- Multi-Unit Conversion (ProductUnit) -->
+          <Border IsVisible="{Binding IsEditing}" BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,4,0,0">
+            <StackPanel Spacing="8">
+              <TextBlock Text="Đơn vị quy đổi (Lốc / Thùng / Hộp)" FontSize="13" FontWeight="Bold" />
+              <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10">
+                <StackPanel Spacing="6">
+                  <DataGrid ItemsSource="{Binding SelectedProductUnits}" AutoGenerateColumns="False" IsReadOnly="True" Height="105">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="ĐVT" Binding="{Binding UnitName}" Width="*" />
+                      <DataGridTextColumn Header="HS" Binding="{Binding ConversionFactor, StringFormat='x0.###'}" Width="Auto" />
+                      <DataGridTextColumn Header="Giá bán" Binding="{Binding UnitSalePrice, Converter={StaticResource VndConv}}" Width="Auto" />
+                      <DataGridTemplateColumn Header="" Width="34">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <Button Content="×" Padding="4,1" Foreground="#DC2626" Background="Transparent" BorderThickness="0"
+                                    FontWeight="Bold" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    IsEnabled="{Binding $parent[UserControl].DataContext.CanEditProducts}"
+                                    Command="{Binding $parent[UserControl].DataContext.DeleteProductUnitCommand}"
+                                    CommandParameter="{Binding}" />
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                  </DataGrid>
+                  <Grid ColumnDefinitions="*,72" ColumnSpacing="6" IsEnabled="{Binding CanEditProducts}">
+                    <TextBox Grid.Column="0" Text="{Binding NewUnitName}" Watermark="Tên ĐVT (VD: Thùng)..." />
+                    <TextBox Grid.Column="1" Text="{Binding NewUnitFactor}" Watermark="Hệ số" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,100" ColumnSpacing="6" IsEnabled="{Binding CanEditProducts}">
+                    <TextBox Grid.Column="0" Text="{Binding NewUnitBarcode}" Watermark="Mã vạch ĐVT (tùy chọn)" />
+                    <TextBox Grid.Column="1" Text="{Binding NewUnitSalePrice}" Watermark="Giá bán" />
+                  </Grid>
+                  <Button Classes="secondary" Content="+ Thêm đơn vị quy đổi" Padding="8,6" FontSize="12"
+                          IsEnabled="{Binding CanEditProducts}"
+                          Command="{Binding AddProductUnitCommand}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Border>
 
           <Border BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,4,0,0">
             <StackPanel Spacing="8">

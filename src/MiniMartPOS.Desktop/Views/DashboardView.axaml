@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+             xmlns:vm="clr-namespace:MiniMartPOS.Presentation.ViewModels;assembly=MiniMartPOS.Presentation"
              x:Class="MiniMartPOS.Desktop.Views.DashboardView"
              x:DataType="vm:DashboardViewModel">
   <ScrollViewer>
@@ -19,6 +19,7 @@
             <TextBox Width="125" Text="{Binding ToDateText}" Watermark="yyyy-MM-dd" />
             <Button Classes="primary" Content="Lọc" Command="{Binding LoadCommand}" />
             <Button Classes="secondary" Content="Tất cả" Command="{Binding ClearDateFilterCommand}" />
+            <Button Classes="primary" Content="Xuất S1-HKD (TT 88)" Command="{Binding ExportS1HkdCommand}" />
           </StackPanel>
         </Grid>
       </Border>
@@ -26,6 +27,10 @@
       <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="8" Padding="12,10">
         <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" FontSize="12.5" TextWrapping="Wrap" />
+      </Border>
+      <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+              Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="8" Padding="12,10">
+        <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" />
       </Border>
 
       <!-- KPI Row 1: Revenue, COGS, Gross Profit, Low Stock -->
@@ -161,6 +166,24 @@
           </StackPanel>
         </Border>
       </Grid>
+
+      <!-- FEFO Expiring Batches Warning -->
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Text="{Binding ExpiringBatchCount, StringFormat='Cảnh báo Lô hàng cận date / hết hạn trong 30 ngày (FEFO — {0} lô)'}"
+                     FontSize="15" FontWeight="Bold" Foreground="#B45309" />
+          <DataGrid ItemsSource="{Binding ExpiringBatches}" AutoGenerateColumns="False" IsReadOnly="True" Height="185">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Mã lô" Binding="{Binding BatchCode}" Width="Auto" />
+              <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="Auto" />
+              <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
+              <DataGridTextColumn Header="Hạn sử dụng (HSD)" Binding="{Binding ExpiryDate, StringFormat='yyyy-MM-dd'}" Width="Auto" />
+              <DataGridTextColumn Header="Còn (ngày)" Binding="{Binding DaysUntilExpiry}" Width="Auto" />
+              <DataGridTextColumn Header="Tồn lô" Binding="{Binding RemainingQty, StringFormat='0.###'}" Width="Auto" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </StackPanel>
+      </Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

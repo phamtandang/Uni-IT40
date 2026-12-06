@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MiniMartPOS.Core\MiniMartPOS.Core.csproj" />
+    <ProjectReference Include="..\MiniMartPOS.Presentation\MiniMartPOS.Presentation.csproj" />
   </ItemGroup>
 
 </Project>

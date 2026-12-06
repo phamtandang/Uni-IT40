@@ -8,7 +8,7 @@ using MiniMartPOS.Core.Entities;
 using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
 
-namespace MiniMartPOS.Desktop.ViewModels;
+namespace MiniMartPOS.Presentation.ViewModels;
 
 public sealed partial class OrdersViewModel : ObservableObject
 {
@@ -39,6 +39,19 @@ public sealed partial class OrdersViewModel : ObservableObject
     [ObservableProperty]
     private OrderDto? _selectedOrder;
 
+    // --- Partial Return State ---
+    [ObservableProperty]
+    private OrderItemDto? _selectedReturnOrderItem;
+
+    [ObservableProperty]
+    private decimal _returnQty = 1m;
+
+    [ObservableProperty]
+    private PaymentMethod _returnRefundMethod = PaymentMethod.CASH;
+
+    [ObservableProperty]
+    private string _returnReason = string.Empty;
+
     [ObservableProperty]
     private string? _errorMessage;
 
@@ -52,6 +65,8 @@ public sealed partial class OrdersViewModel : ObservableObject
     private bool _isCancelConfirmVisible;
 
     public ObservableCollection<OrderDto> Orders { get; } = [];
+    public ObservableCollection<OrderReturnDto> SelectedOrderReturns { get; } = [];
+    public IReadOnlyList<PaymentMethod> RefundMethods { get; } = Enum.GetValues<PaymentMethod>();
     public StoreInfo CurrentStoreInfo { get; private set; } = StoreConfig.Default;
 
     public bool IsFilterAll => SelectedStatusFilter == "ALL";
@@ -62,7 +77,9 @@ public sealed partial class OrdersViewModel : ObservableObject
         _session.HasAccountableAccess(AppFunction.ORDER_CANCEL) &&
         SelectedOrder?.Status == OrderStatus.COMPLETED;
 
+    public bool CanReturnSelectedOrder => CanCancelSelectedOrder;
     public bool HasSelectedOrder => SelectedOrder is not null;
+    public bool HasOrderReturns => SelectedOrderReturns.Count > 0;
     public bool HasPrevPage => CurrentPage > 1;
     public bool HasNextPage => Orders.Count >= PageSize;
     public string PageInfo => $"Trang {CurrentPage}";
@@ -121,10 +138,11 @@ public sealed partial class OrdersViewModel : ObservableObject
             OnPropertyChanged(nameof(HasPrevPage));
             OnPropertyChanged(nameof(HasNextPage));
             OnPropertyChanged(nameof(PageInfo));
+            await LoadSelectedOrderReturnsAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi tải danh sách hóa đơn");
         }
         finally
         {
@@ -136,8 +154,34 @@ public sealed partial class OrdersViewModel : ObservableObject
     {
         IsCancelConfirmVisible = false;
         CancelReason = string.Empty;
+        SelectedReturnOrderItem = value?.Items.FirstOrDefault();
+        ReturnQty = 1m;
+        ReturnReason = string.Empty;
         OnPropertyChanged(nameof(CanCancelSelectedOrder));
+        OnPropertyChanged(nameof(CanReturnSelectedOrder));
         OnPropertyChanged(nameof(HasSelectedOrder));
+        _ = LoadSelectedOrderReturnsAsync();
+    }
+
+    private async Task LoadSelectedOrderReturnsAsync()
+    {
+        SelectedOrderReturns.Clear();
+        if (SelectedOrder is null)
+        {
+            OnPropertyChanged(nameof(HasOrderReturns));
+            return;
+        }
+
+        try
+        {
+            var returns = await _orderService.GetOrderReturnsAsync(orderId: SelectedOrder.Id);
+            foreach (var r in returns) SelectedOrderReturns.Add(r);
+        }
+        catch (Exception)
+        {
+            // Non-blocking return history fetch
+        }
+        OnPropertyChanged(nameof(HasOrderReturns));
     }
 
     [RelayCommand]
@@ -205,7 +249,7 @@ public sealed partial class OrdersViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task CancelSelectedOrderAsync()
+    public async Task CancelSelectedOrderAsync()
     {
         IsCancelConfirmVisible = false;
         if (SelectedOrder is null) return;
@@ -220,9 +264,36 @@ public sealed partial class OrdersViewModel : ObservableObject
             StatusMessage = $"Đã hủy hóa đơn {updated.OrderCode} và hoàn trả tồn kho / điểm tích lũy";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi hủy hóa đơn");
+        }
+    }
+
+    [RelayCommand]
+    public async Task CreatePartialReturnAsync()
+    {
+        if (SelectedOrder is null || SelectedReturnOrderItem is null) return;
+        ErrorMessage = null;
+        StatusMessage = null;
+
+        try
+        {
+            var req = new CreateOrderReturnRequest(
+                OrderId: SelectedOrder.Id,
+                RefundMethod: ReturnRefundMethod,
+                Reason: ReturnReason,
+                Items: [new CreateOrderReturnItemInput(SelectedReturnOrderItem.Id, ReturnQty)]);
+
+            var ret = await _orderService.CreatePartialReturnAsync(req);
+            ReturnReason = string.Empty;
+            ReturnQty = 1m;
+            StatusMessage = $"Đã lập phiếu trả hàng {ret.ReturnCode} · Hoàn {ret.RefundAmount:N0} đ ({ret.RefundMethod})";
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi lập phiếu trả hàng một phần");
         }
     }
 

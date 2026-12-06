@@ -147,24 +147,6 @@ public sealed class NullToVisibilityConverter : IValueConverter
         Binding.DoNothing;
 }
 
-public sealed class DiffQtyBrushConverter : IValueConverter
-{
-    private static readonly Brush PlusBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#059669"));
-    private static readonly Brush MinusBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#DC2626"));
-    private static readonly Brush ZeroBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#475569"));
-
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        var diff = value is int i ? i : 0;
-        if (diff > 0) return PlusBrush;
-        if (diff < 0) return MinusBrush;
-        return ZeroBrush;
-    }
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
-        Binding.DoNothing;
-}
-
 public sealed class UserStatusViConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -190,11 +172,18 @@ public sealed class UserStatusViConverter : IValueConverter
 
 public sealed class UserStatusBrushConverter : IValueConverter
 {
-    private static readonly Brush PendingBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D97706"));
-    private static readonly Brush ActiveBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#059669"));
-    private static readonly Brush LockedBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#DC2626"));
-    private static readonly Brush SuspendedBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#7C3AED"));
-    private static readonly Brush ResignedBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#64748B"));
+    private static readonly Brush PendingBrush = Freeze("#D97706");
+    private static readonly Brush ActiveBrush = Freeze("#059669");
+    private static readonly Brush LockedBrush = Freeze("#DC2626");
+    private static readonly Brush SuspendedBrush = Freeze("#7C3AED");
+    private static readonly Brush ResignedBrush = Freeze("#64748B");
+
+    private static Brush Freeze(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        brush.Freeze();
+        return brush;
+    }
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -241,8 +230,15 @@ public sealed class RaciLevelViConverter : IValueConverter
 
 public sealed class NavActiveBrushConverter : IValueConverter
 {
-    private static readonly Brush ActiveBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#059669"));
+    private static readonly Brush ActiveBrush = CreateFrozen("#059669");
     private static readonly Brush InactiveBrush = Brushes.Transparent;
+
+    private static Brush CreateFrozen(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        brush.Freeze();
+        return brush;
+    }
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
@@ -253,6 +249,31 @@ public sealed class NavActiveBrushConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         Binding.DoNothing;
+}
+
+public sealed class ShiftStatusViConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is ShiftStatus st
+        ? (st == ShiftStatus.OPEN ? "Đang mở ca" : "Đã chốt ca")
+        : string.Empty;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+public sealed class PointTxTypeViConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is PointTransactionType t
+        ? t switch
+        {
+            PointTransactionType.EARN => "Tích điểm",
+            PointTransactionType.REDEEM => "Đổi điểm",
+            PointTransactionType.REFUND_EARN => "Hoàn trừ điểm tích",
+            PointTransactionType.REFUND_REDEEM => "Hoàn lại điểm đổi",
+            _ => t.ToString()
+        }
+        : string.Empty;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
 public sealed class PurchaseOrderStatusViConverter : IValueConverter

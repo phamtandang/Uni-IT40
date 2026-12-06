@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+             xmlns:vm="clr-namespace:MiniMartPOS.Presentation.ViewModels;assembly=MiniMartPOS.Presentation"
              x:Class="MiniMartPOS.Desktop.Views.CustomersView"
              x:DataType="vm:CustomersViewModel">
   <Grid ColumnDefinitions="7*,4.2*" ColumnSpacing="16">
@@ -37,7 +37,8 @@
 
     <!-- Right: Customer CRUD Form -->
     <Border Grid.Column="1" Classes="card">
-      <StackPanel Spacing="12">
+      <ScrollViewer>
+      <StackPanel Spacing="10">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Text="{Binding FormHeading}" FontSize="15.5" FontWeight="Bold" VerticalAlignment="Center" />
           <Button Grid.Column="1" Classes="secondary" Content="+ Tạo mới" Padding="10,5" FontSize="12"
@@ -82,11 +83,22 @@
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,10" />
         </Grid>
 
-        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,6,0,0">
-          <TextBlock Text="Quy tắc tích điểm: 1 điểm / 10.000 đ thanh toán tại POS. Khi hủy hóa đơn, hệ thống tự động hoàn trừ đúng số điểm đã tích."
+        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,4,0,0">
+          <TextBlock Text="Quy tắc tích/đổi điểm: Tích 1 điểm / 10.000đ · Đổi 1 điểm = 1.000đ tại POS. Hủy/trả hàng tự động ghi sổ cái hoàn điểm."
                      FontSize="11.5" Foreground="#64748B" TextWrapping="Wrap" />
         </Border>
+
+        <TextBlock Text="Sổ cái Lịch sử Điểm tích lũy (PointTransaction)" FontSize="13.5" FontWeight="Bold" Margin="0,4,0,0" />
+        <DataGrid ItemsSource="{Binding PointHistory}" AutoGenerateColumns="False" IsReadOnly="True" Height="200">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Loại GD" Binding="{Binding Type, Converter={StaticResource PointTxViConv}}" Width="Auto" />
+            <DataGridTextColumn Header="Biến động" Binding="{Binding PointsDelta, StringFormat='+#;-#;0'}" Width="Auto" />
+            <DataGridTextColumn Header="Số dư" Binding="{Binding BalanceAfter}" Width="Auto" />
+            <DataGridTextColumn Header="Ghi chú" Binding="{Binding Note}" Width="*" />
+          </DataGrid.Columns>
+        </DataGrid>
       </StackPanel>
+      </ScrollViewer>
     </Border>
   </Grid>
 </UserControl>

@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using MiniMartPOS.Desktop.ViewModels;
+using MiniMartPOS.Presentation.ViewModels;
 
 namespace MiniMartPOS.Desktop.Windows;
 

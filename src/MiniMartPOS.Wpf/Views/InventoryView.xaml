@@ -34,24 +34,37 @@
                                             Command="{Binding LoadLowStockIntoPoCommand}" />
                                 </DockPanel>
 
-                                <Grid Margin="0,0,0,8">
+                                <Grid Margin="0,0,0,6">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="8" />
-                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
-                                        <TextBlock Text="Nhà cung cấp *" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding PoSupplierName, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Text="Chọn NCC có sẵn" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <ComboBox Style="{StaticResource ModernComboBox}" ItemsSource="{Binding Suppliers}" SelectedItem="{Binding PoSelectedSupplier}" DisplayMemberPath="Name" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Ngày giao dự kiến" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding PoExpectedDate, UpdateSourceTrigger=PropertyChanged}" ToolTip="yyyy-MM-dd" />
+                                        <TextBlock Text="Hoặc nhập tên NCC *" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding PoSupplierName, UpdateSourceTrigger=PropertyChanged}" />
                                     </StackPanel>
                                 </Grid>
 
-                                <TextBlock Text="Ghi chú đơn đặt" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding PoNote, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="135" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Ngày giao dự kiến" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding PoExpectedDate, UpdateSourceTrigger=PropertyChanged}" Tag="yyyy-MM-dd" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Ghi chú đơn đặt" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding PoNote, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
 
                                 <Grid Margin="0,0,0,8">
                                     <Grid.ColumnDefinitions>
@@ -82,7 +95,7 @@
                             <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding DraftPoLines}">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                                    <DataGridTextColumn Header="SL đặt" Binding="{Binding OrderedQty}" Width="55" />
+                                    <DataGridTextColumn Header="SL đặt" Binding="{Binding OrderedQty, StringFormat='0.###'}" Width="58" />
                                     <DataGridTextColumn Header="ĐG dự kiến" Binding="{Binding EstimatedUnitCost, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
                                     <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource CurrencyVndConverter}}" Width="100" />
                                     <DataGridTemplateColumn Width="38">
@@ -131,7 +144,7 @@
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="70" />
                                         <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                                        <DataGridTextColumn Header="SL đặt" Binding="{Binding OrderedQty}" Width="55" />
+                                        <DataGridTextColumn Header="SL đặt" Binding="{Binding OrderedQty, StringFormat='0.###'}" Width="58" />
                                         <DataGridTextColumn Header="ĐG dự kiến" Binding="{Binding EstimatedUnitCost, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
                                         <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource CurrencyVndConverter}}" Width="100" />
                                     </DataGrid.Columns>
@@ -171,26 +184,49 @@
                                             Command="{Binding ClearReceiptPoSelectionCommand}" />
                                 </Grid>
 
-                                <TextBlock Text="Nhà cung cấp *" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding SupplierName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Chọn NCC có sẵn" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <ComboBox Style="{StaticResource ModernComboBox}" ItemsSource="{Binding Suppliers}" SelectedItem="{Binding ReceiptSelectedSupplier}" DisplayMemberPath="Name" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Nhà cung cấp *" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding SupplierName, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
 
                                 <TextBlock Text="Ghi chú" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding ReceiptNote, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                                <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding ReceiptNote, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" />
 
-                                <Grid Margin="0,0,0,8">
+                                <Grid Margin="0,0,0,6">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="2*" />
                                         <ColumnDefinition Width="8" />
                                         <ColumnDefinition Width="70" />
                                         <ColumnDefinition Width="8" />
                                         <ColumnDefinition Width="105" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox Style="{StaticResource ModernComboBox}" ItemsSource="{Binding Products}" SelectedItem="{Binding ReceiptSelectedProduct}" DisplayMemberPath="Name" />
+                                    <TextBox Grid.Column="2" Style="{StaticResource ModernTextBox}" Text="{Binding ReceiptQty, UpdateSourceTrigger=PropertyChanged}" Tag="Số lượng" />
+                                    <TextBox Grid.Column="4" Style="{StaticResource ModernTextBox}" Text="{Binding ReceiptUnitCost, UpdateSourceTrigger=PropertyChanged}" Tag="Đơn giá nhập" />
+                                </Grid>
+
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="125" />
                                         <ColumnDefinition Width="8" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <ComboBox Style="{StaticResource ModernComboBox}" ItemsSource="{Binding Products}" SelectedItem="{Binding ReceiptSelectedProduct}" DisplayMemberPath="Name" />
-                                    <TextBox Grid.Column="2" Style="{StaticResource ModernTextBox}" Text="{Binding ReceiptQty, UpdateSourceTrigger=PropertyChanged}" ToolTip="Số lượng" />
-                                    <TextBox Grid.Column="4" Style="{StaticResource ModernTextBox}" Text="{Binding ReceiptUnitCost, UpdateSourceTrigger=PropertyChanged}" ToolTip="Đơn giá nhập" />
-                                    <Button Grid.Column="6" Content="+ Dòng" Style="{StaticResource SecondaryButton}" Command="{Binding AddReceiptLineCommand}" />
+                                    <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding ReceiptBatchCode, UpdateSourceTrigger=PropertyChanged}" Tag="Mã lô FEFO (tùy chọn)" />
+                                    <TextBox Grid.Column="2" Style="{StaticResource ModernTextBox}" Text="{Binding ReceiptExpiryDateText, UpdateSourceTrigger=PropertyChanged}" Tag="HSD: yyyy-MM-dd" />
+                                    <Button Grid.Column="4" Content="+ Dòng" Style="{StaticResource SecondaryButton}" Command="{Binding AddReceiptLineCommand}" />
                                 </Grid>
                             </StackPanel>
 
@@ -206,9 +242,10 @@
                             <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding DraftReceiptLines}">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                                    <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="50" />
-                                    <DataGridTextColumn Header="Giá nhập" Binding="{Binding UnitCost, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
-                                    <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource CurrencyVndConverter}}" Width="105" />
+                                    <DataGridTextColumn Header="SL" Binding="{Binding Quantity, StringFormat='0.###'}" Width="48" />
+                                    <DataGridTextColumn Header="HSD" Binding="{Binding ExpiryDisplay}" Width="82" />
+                                    <DataGridTextColumn Header="Giá nhập" Binding="{Binding UnitCost, Converter={StaticResource CurrencyVndConverter}}" Width="86" />
+                                    <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
                                     <DataGridTemplateColumn Width="40">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
@@ -249,7 +286,7 @@
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="75" />
                                         <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                                        <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="55" />
+                                        <DataGridTextColumn Header="SL" Binding="{Binding Quantity, StringFormat='0.###'}" Width="55" />
                                         <DataGridTextColumn Header="Giá nhập" Binding="{Binding UnitCost, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
                                         <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource CurrencyVndConverter}}" Width="105" />
                                     </DataGrid.Columns>
@@ -313,9 +350,9 @@
                             <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding DraftCheckLines}">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                                    <DataGridTextColumn Header="Sổ sách" Binding="{Binding SystemQty}" Width="65" />
-                                    <DataGridTextColumn Header="Thực tế" Binding="{Binding ActualQty}" Width="65" />
-                                    <DataGridTextColumn Header="Lệch" Binding="{Binding DiffQty}" Width="55" />
+                                    <DataGridTextColumn Header="Sổ sách" Binding="{Binding SystemQty, StringFormat='0.###'}" Width="65" />
+                                    <DataGridTextColumn Header="Thực tế" Binding="{Binding ActualQty, StringFormat='0.###'}" Width="65" />
+                                    <DataGridTextColumn Header="Lệch" Binding="{Binding DiffQty, StringFormat='0.###'}" Width="55" />
                                     <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="110" />
                                     <DataGridTemplateColumn Width="40">
                                         <DataGridTemplateColumn.CellTemplate>
@@ -355,9 +392,9 @@
                                 <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding SelectedCheck.Items}">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                                        <DataGridTextColumn Header="Sổ sách" Binding="{Binding SystemQty}" Width="70" />
-                                        <DataGridTextColumn Header="Thực tế" Binding="{Binding ActualQty}" Width="70" />
-                                        <DataGridTextColumn Header="Chênh lệch" Binding="{Binding DiffQty}" Width="80" />
+                                        <DataGridTextColumn Header="Sổ sách" Binding="{Binding SystemQty, StringFormat='0.###'}" Width="70" />
+                                        <DataGridTextColumn Header="Thực tế" Binding="{Binding ActualQty, StringFormat='0.###'}" Width="70" />
+                                        <DataGridTextColumn Header="Chênh lệch" Binding="{Binding DiffQty, StringFormat='0.###'}" Width="80" />
                                         <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="140" />
                                     </DataGrid.Columns>
                                 </DataGrid>
@@ -382,7 +419,7 @@
                             <StackPanel DockPanel.Dock="Top">
                                 <TextBlock Text="Lập Phiếu Xuất hàng ngoài POS (BM05)" FontSize="15" FontWeight="Bold" Margin="0,0,0,8" />
 
-                                <Grid Margin="0,0,0,8">
+                                <Grid Margin="0,0,0,6">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="8" />
@@ -399,13 +436,26 @@
                                         </ComboBox>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Nhà cung cấp (nếu trả NCC)" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding IssueSupplierName, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBlock Text="Chọn NCC (nếu trả NCC)" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <ComboBox Style="{StaticResource ModernComboBox}" ItemsSource="{Binding Suppliers}" SelectedItem="{Binding IssueSelectedSupplier}" DisplayMemberPath="Name" />
                                     </StackPanel>
                                 </Grid>
 
-                                <TextBlock Text="Ghi chú phiếu xuất" FontWeight="SemiBold" Margin="0,0,0,3" />
-                                <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding IssueNote, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Hoặc nhập tên NCC" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding IssueSupplierName, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Ghi chú phiếu xuất" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                        <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding IssueNote, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </Grid>
 
                                 <Grid Margin="0,0,0,6">
                                     <Grid.ColumnDefinitions>
@@ -440,7 +490,7 @@
                             <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding DraftIssueLines}">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                                    <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="45" />
+                                    <DataGridTextColumn Header="SL" Binding="{Binding Quantity, StringFormat='0.###'}" Width="48" />
                                     <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="110" />
                                     <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
                                     <DataGridTemplateColumn Width="38">
@@ -481,7 +531,7 @@
                                 <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding SelectedIssue.Items}">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                                        <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="50" />
+                                        <DataGridTextColumn Header="SL" Binding="{Binding Quantity, StringFormat='0.###'}" Width="52" />
                                         <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="125" />
                                         <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource CurrencyVndConverter}}" Width="100" />
                                     </DataGrid.Columns>
@@ -490,6 +540,36 @@
                         </Border>
                     </Grid>
                 </Grid>
+            </TabItem>
+            <!-- TAB 5: LÔ CẬN DATE (FEFO) -->
+            <TabItem Header="5. Lô cận date (FEFO)" Padding="12,8" FontWeight="SemiBold">
+                <Border Style="{StaticResource CardBorder}" Margin="0,10,0,0">
+                    <DockPanel LastChildFill="True">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="Cảnh báo Lô hàng sắp hết hạn / hết hạn (FEFO)" FontSize="15.5" FontWeight="Bold" Foreground="#B45309" />
+                                <TextBlock Text="{Binding ExpiringCount, StringFormat='Tổng cộng {0} lô cần ưu tiên xuất/bán hoặc lập phiếu hủy (BM05)'}" FontSize="12" Foreground="#64748B" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <TextBlock Text="Ngưỡng ngày:" VerticalAlignment="Center" Margin="0,0,6,0" FontWeight="SemiBold" />
+                                <TextBox Style="{StaticResource ModernTextBox}" Width="65" Text="{Binding ExpiringWithinDays, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" />
+                                <Button Content="Làm mới FEFO" Style="{StaticResource PrimaryButton}" Padding="12,6" Command="{Binding RefreshExpiringBatchesCommand}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding ExpiringBatches}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="90" />
+                                <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
+                                <DataGridTextColumn Header="Mã lô" Binding="{Binding BatchCode}" Width="140" />
+                                <DataGridTextColumn Header="Hạn sử dụng" Binding="{Binding ExpiryDate, StringFormat='yyyy-MM-dd'}" Width="115" />
+                                <DataGridTextColumn Header="Tồn lô" Binding="{Binding RemainingQty, StringFormat='0.###'}" Width="80" />
+                                <DataGridTextColumn Header="ĐVT" Binding="{Binding Unit}" Width="70" />
+                                <DataGridTextColumn Header="Còn (ngày)" Binding="{Binding DaysUntilExpiry}" Width="95" />
+                                <DataGridTextColumn Header="Giá vốn" Binding="{Binding UnitCost, Converter={StaticResource CurrencyVndConverter}}" Width="110" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
             </TabItem>
         </TabControl>
     </DockPanel>

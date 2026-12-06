@@ -48,16 +48,6 @@ public sealed class SessionContext
         return user;
     }
 
-    public UserDto RequireRole(params UserRole[] allowedRoles)
-    {
-        var user = RequireAuthenticated();
-        if (!allowedRoles.Contains(user.Role))
-        {
-            throw AppException.Forbidden("Bạn không có quyền thực hiện chức năng này");
-        }
-        return user;
-    }
-
     public RaciLevel GetRaci(AppFunction function) =>
         _raciPermissions.TryGetValue(function, out var level) ? level : RaciLevel.NONE;
 

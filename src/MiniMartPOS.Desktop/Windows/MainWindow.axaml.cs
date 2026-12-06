@@ -1,5 +1,5 @@
 using Avalonia.Controls;
-using MiniMartPOS.Desktop.ViewModels;
+using MiniMartPOS.Presentation.ViewModels;
 
 namespace MiniMartPOS.Desktop.Windows;
 

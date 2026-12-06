@@ -7,26 +7,75 @@ using MiniMartPOS.Core.Entities;
 using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
 
-namespace MiniMartPOS.Desktop.ViewModels;
+namespace MiniMartPOS.Presentation.ViewModels;
+
+public sealed record PosUnitOption(
+    int? ProductUnitId,
+    string UnitName,
+    decimal ConversionFactor,
+    decimal UnitSalePrice)
+{
+    public string DisplayLabel => ProductUnitId.HasValue
+        ? $"{UnitName} (x{ConversionFactor:0.###})"
+        : $"{UnitName} (Lẻ)";
+}
 
 public sealed partial class PosCartItemViewModel : ObservableObject
 {
     public ProductDto Product { get; }
+    public IReadOnlyList<PosUnitOption> UnitOptions { get; }
 
     [ObservableProperty]
-    private int _quantity;
+    private PosUnitOption _selectedUnit;
 
-    public decimal LineTotal => Product.SalePrice * Quantity;
+    [ObservableProperty]
+    private decimal _quantity;
 
-    public PosCartItemViewModel(ProductDto product, int quantity = 1)
+    public string UnitName => SelectedUnit.UnitName;
+    public decimal ConversionFactor => SelectedUnit.ConversionFactor;
+    public decimal UnitPrice => SelectedUnit.UnitSalePrice;
+    public decimal BaseUnitsRequired => Math.Round(Quantity * ConversionFactor, 3, MidpointRounding.AwayFromZero);
+    public decimal LineTotal => Math.Round(UnitPrice * Quantity, 0, MidpointRounding.AwayFromZero);
+    public bool HasMultipleUnits => UnitOptions.Count > 1;
+
+    public event Action? ItemChanged;
+
+    public PosCartItemViewModel(ProductDto product, decimal quantity = 1m, ProductUnitDto? matchedUnit = null)
     {
         Product = product;
-        _quantity = quantity;
+        var options = new List<PosUnitOption>
+        {
+            new(null, product.Unit, 1m, product.SalePrice)
+        };
+        if (product.Units is not null)
+        {
+            foreach (var u in product.Units)
+            {
+                options.Add(new PosUnitOption(u.Id, u.UnitName, u.ConversionFactor, u.UnitSalePrice));
+            }
+        }
+        UnitOptions = options;
+        _selectedUnit = matchedUnit is not null
+            ? options.FirstOrDefault(o => o.ProductUnitId == matchedUnit.Id) ?? options[0]
+            : options[0];
+        _quantity = Math.Round(quantity, 3, MidpointRounding.AwayFromZero);
     }
 
-    partial void OnQuantityChanged(int value)
+    partial void OnQuantityChanged(decimal value)
     {
+        OnPropertyChanged(nameof(BaseUnitsRequired));
         OnPropertyChanged(nameof(LineTotal));
+        ItemChanged?.Invoke();
+    }
+
+    partial void OnSelectedUnitChanged(PosUnitOption value)
+    {
+        OnPropertyChanged(nameof(UnitName));
+        OnPropertyChanged(nameof(ConversionFactor));
+        OnPropertyChanged(nameof(UnitPrice));
+        OnPropertyChanged(nameof(BaseUnitsRequired));
+        OnPropertyChanged(nameof(LineTotal));
+        ItemChanged?.Invoke();
     }
 }
 
@@ -64,6 +113,9 @@ public sealed partial class PosViewModel : ObservableObject
     private decimal _discountAmount;
 
     [ObservableProperty]
+    private int _pointsToRedeem;
+
+    [ObservableProperty]
     private PaymentMethod _selectedPaymentMethod = PaymentMethod.CASH;
 
     [ObservableProperty]
@@ -87,16 +139,27 @@ public sealed partial class PosViewModel : ObservableObject
     public ObservableCollection<CustomerDto> Customers { get; } = [];
 
     public decimal Subtotal => CartItems.Sum(x => x.LineTotal);
-    public decimal TotalAmount => Math.Max(0m, Subtotal - DiscountAmount);
+    public decimal PointsDiscountAmount => Math.Max(0, PointsToRedeem) * OrderService.PointRedeemValueVnd;
+    public int MaxRedeemablePoints
+    {
+        get
+        {
+            if (SelectedCustomer is null || SelectedCustomer.Points <= 0) return 0;
+            var maxBySubtotal = (int)Math.Floor(Math.Max(0m, Subtotal - DiscountAmount) / OrderService.PointRedeemValueVnd);
+            return Math.Max(0, Math.Min(SelectedCustomer.Points, maxBySubtotal));
+        }
+    }
+    public decimal TotalAmount => Math.Max(0m, Subtotal - DiscountAmount - PointsDiscountAmount);
     public decimal ChangeAmount => SelectedPaymentMethod == PaymentMethod.CASH
         ? Math.Max(0m, AmountPaid - TotalAmount)
         : 0m;
 
+    public bool HasSelectedCustomer => SelectedCustomer is not null;
     public bool IsCashPayment => SelectedPaymentMethod == PaymentMethod.CASH;
     public bool IsTransferPayment => SelectedPaymentMethod == PaymentMethod.TRANSFER;
     public bool IsMomoPayment => SelectedPaymentMethod == PaymentMethod.MOMO;
     public bool IsCardPayment => SelectedPaymentMethod == PaymentMethod.CARD;
-    public int CartTotalQuantity => CartItems.Sum(x => x.Quantity);
+    public decimal CartTotalQuantity => Math.Round(CartItems.Sum(x => x.Quantity), 3, MidpointRounding.AwayFromZero);
     public bool CanReadCustomers => _session.HasReadAccess(AppFunction.CUSTOMER_LOYALTY);
     public bool CanCreateCustomers => _session.HasExecuteAccess(AppFunction.CUSTOMER_LOYALTY);
 
@@ -159,9 +222,9 @@ public sealed partial class PosViewModel : ObservableObject
                 }
             }
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi tải dữ liệu POS");
         }
         finally
         {
@@ -172,7 +235,22 @@ public sealed partial class PosViewModel : ObservableObject
     partial void OnSearchTextChanged(string value) => ApplyFilter();
     partial void OnSelectedCategoryIdChanged(int? value) => ApplyFilter();
     partial void OnDiscountAmountChanged(decimal value) => NotifyTotals();
+    partial void OnPointsToRedeemChanged(int value) => NotifyTotals();
     partial void OnAmountPaidChanged(decimal value) => NotifyTotals();
+
+    partial void OnSelectedCustomerChanged(CustomerDto? value)
+    {
+        if (value is null)
+        {
+            PointsToRedeem = 0;
+        }
+        else if (PointsToRedeem > value.Points)
+        {
+            PointsToRedeem = value.Points;
+        }
+        OnPropertyChanged(nameof(HasSelectedCustomer));
+        NotifyTotals();
+    }
 
     partial void OnSelectedPaymentMethodChanged(PaymentMethod value)
     {
@@ -197,7 +275,8 @@ public sealed partial class PosViewModel : ObservableObject
             if (string.IsNullOrEmpty(term)) return true;
             return p.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                    p.Sku.Contains(term, StringComparison.OrdinalIgnoreCase) ||
-                   (!string.IsNullOrEmpty(p.Barcode) && p.Barcode.Contains(term, StringComparison.OrdinalIgnoreCase));
+                   (!string.IsNullOrEmpty(p.Barcode) && p.Barcode.Contains(term, StringComparison.OrdinalIgnoreCase)) ||
+                   (p.Units is not null && p.Units.Any(u => !string.IsNullOrEmpty(u.UnitBarcode) && u.UnitBarcode.Contains(term, StringComparison.OrdinalIgnoreCase)));
         });
 
         FilteredProducts.Clear();
@@ -214,7 +293,7 @@ public sealed partial class PosViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task ScanBarcodeOrSearchAsync()
+    public async Task ScanBarcodeOrSearchAsync()
     {
         ErrorMessage = null;
         var code = SearchText.Trim();
@@ -222,8 +301,8 @@ public sealed partial class PosViewModel : ObservableObject
 
         try
         {
-            var exact = await _productService.FindByBarcodeOrSkuAsync(code);
-            AddToCart(exact);
+            var scan = await _productService.FindByBarcodeWithUnitAsync(code);
+            AddProductWithUnitToCart(scan.Product, scan.MatchedUnit);
             SearchText = string.Empty;
         }
         catch (AppException)
@@ -238,34 +317,50 @@ public sealed partial class PosViewModel : ObservableObject
                 ErrorMessage = $"Không tìm thấy sản phẩm với mã \"{code}\"";
             }
         }
+        catch (Exception ex)
+        {
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi quét mã sản phẩm");
+        }
     }
 
     [RelayCommand]
     public void AddToCart(ProductDto? product)
     {
         if (product is null) return;
+        AddProductWithUnitToCart(product, null);
+    }
+
+    public void AddProductWithUnitToCart(ProductDto product, ProductUnitDto? matchedUnit)
+    {
         ErrorMessage = null;
         StatusMessage = null;
 
-        if (product.StockQty <= 0)
+        if (product.StockQty <= 0m)
         {
             ErrorMessage = $"Sản phẩm \"{product.Name}\" đã hết hàng trong kho";
             return;
         }
 
-        var existing = CartItems.FirstOrDefault(c => c.Product.Id == product.Id);
+        var unitId = matchedUnit?.Id;
+        var factor = matchedUnit?.ConversionFactor ?? 1m;
+        var currentBaseInCart = CartItems.Where(c => c.Product.Id == product.Id).Sum(c => c.BaseUnitsRequired);
+
+        if (currentBaseInCart + factor > product.StockQty)
+        {
+            ErrorMessage = $"Sản phẩm \"{product.Name}\" chỉ còn {product.StockQty:0.###} {product.Unit}";
+            return;
+        }
+
+        var existing = CartItems.FirstOrDefault(c => c.Product.Id == product.Id && c.SelectedUnit.ProductUnitId == unitId);
         if (existing is not null)
         {
-            if (existing.Quantity + 1 > product.StockQty)
-            {
-                ErrorMessage = $"Sản phẩm \"{product.Name}\" chỉ còn {product.StockQty} {product.Unit}";
-                return;
-            }
-            existing.Quantity++;
+            existing.Quantity += 1m;
         }
         else
         {
-            CartItems.Add(new PosCartItemViewModel(product, 1));
+            var itemVm = new PosCartItemViewModel(product, 1m, matchedUnit);
+            itemVm.ItemChanged += NotifyTotals;
+            CartItems.Add(itemVm);
         }
 
         if (SelectedPaymentMethod == PaymentMethod.CASH && AmountPaid < TotalAmount)
@@ -280,12 +375,13 @@ public sealed partial class PosViewModel : ObservableObject
     {
         if (item is null) return;
         ErrorMessage = null;
-        if (item.Quantity + 1 > item.Product.StockQty)
+        var totalBase = CartItems.Where(c => c.Product.Id == item.Product.Id).Sum(c => c.BaseUnitsRequired);
+        if (totalBase + item.ConversionFactor > item.Product.StockQty)
         {
-            ErrorMessage = $"Sản phẩm \"{item.Product.Name}\" chỉ còn {item.Product.StockQty} {item.Product.Unit}";
+            ErrorMessage = $"Sản phẩm \"{item.Product.Name}\" chỉ còn {item.Product.StockQty:0.###} {item.Product.Unit}";
             return;
         }
-        item.Quantity++;
+        item.Quantity = Math.Round(item.Quantity + 1m, 3, MidpointRounding.AwayFromZero);
         NotifyTotals();
     }
 
@@ -294,13 +390,14 @@ public sealed partial class PosViewModel : ObservableObject
     {
         if (item is null) return;
         ErrorMessage = null;
-        if (item.Quantity <= 1)
+        if (item.Quantity <= 1m)
         {
+            item.ItemChanged -= NotifyTotals;
             CartItems.Remove(item);
         }
         else
         {
-            item.Quantity--;
+            item.Quantity = Math.Round(item.Quantity - 1m, 3, MidpointRounding.AwayFromZero);
         }
         NotifyTotals();
     }
@@ -309,20 +406,29 @@ public sealed partial class PosViewModel : ObservableObject
     private void RemoveFromCart(PosCartItemViewModel? item)
     {
         if (item is null) return;
+        item.ItemChanged -= NotifyTotals;
         CartItems.Remove(item);
         NotifyTotals();
     }
 
     [RelayCommand]
-    private void ClearCart()
+    public void ClearCart()
     {
+        foreach (var item in CartItems) item.ItemChanged -= NotifyTotals;
         CartItems.Clear();
         DiscountAmount = 0;
+        PointsToRedeem = 0;
         AmountPaid = 0;
         Note = string.Empty;
         SelectedCustomer = null;
         ErrorMessage = null;
         NotifyTotals();
+    }
+
+    [RelayCommand]
+    private void UseMaxPoints()
+    {
+        PointsToRedeem = MaxRedeemablePoints;
     }
 
     [RelayCommand]
@@ -373,14 +479,14 @@ public sealed partial class PosViewModel : ObservableObject
             ShowNewCustomerForm = false;
             StatusMessage = $"Đã thêm khách hàng {created.Name}";
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi tạo khách hàng");
         }
     }
 
     [RelayCommand]
-    private async Task CheckoutAsync()
+    public async Task CheckoutAsync()
     {
         ErrorMessage = null;
         StatusMessage = null;
@@ -400,7 +506,8 @@ public sealed partial class PosViewModel : ObservableObject
                 PaymentMethod: SelectedPaymentMethod,
                 AmountPaid: SelectedPaymentMethod == PaymentMethod.CASH ? AmountPaid : TotalAmount,
                 Note: Note,
-                Items: CartItems.Select(c => new CreateOrderItemInput(c.Product.Id, c.Quantity)).ToList());
+                Items: CartItems.Select(c => new CreateOrderItemInput(c.Product.Id, c.Quantity, c.SelectedUnit.ProductUnitId)).ToList(),
+                PointsToRedeem: PointsToRedeem);
 
             var result = await _orderService.CreateOrderAsync(req);
 
@@ -409,9 +516,9 @@ public sealed partial class PosViewModel : ObservableObject
             StatusMessage = $"Thanh toán thành công hóa đơn {result.Order.OrderCode}";
             OrderCreated?.Invoke(result);
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi thanh toán");
         }
         finally
         {
@@ -422,6 +529,8 @@ public sealed partial class PosViewModel : ObservableObject
     private void NotifyTotals()
     {
         OnPropertyChanged(nameof(Subtotal));
+        OnPropertyChanged(nameof(PointsDiscountAmount));
+        OnPropertyChanged(nameof(MaxRedeemablePoints));
         OnPropertyChanged(nameof(TotalAmount));
         OnPropertyChanged(nameof(ChangeAmount));
         OnPropertyChanged(nameof(CartTotalQuantity));

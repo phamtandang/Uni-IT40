@@ -50,6 +50,7 @@ public sealed partial class ReceiptViewModel : ObservableObject
             ? Order.CustomerName!
             : $"{Order.CustomerName} ({Order.CustomerPhone})");
     public bool HasDiscount => Order.DiscountAmount > 0;
+    public bool HasPointsDiscount => Order.PointsDiscountAmount > 0;
     public bool HasPointsEarned => PointsEarned > 0;
     public bool IsCancelled => Order.Status == OrderStatus.CANCELLED;
 

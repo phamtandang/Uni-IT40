@@ -1,0 +1,105 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:MiniMartPOS.Presentation.ViewModels;assembly=MiniMartPOS.Presentation"
+             x:Class="MiniMartPOS.Desktop.Views.ShiftsView"
+             x:DataType="vm:ShiftsViewModel">
+  <Grid ColumnDefinitions="4.6*,7.4*" ColumnSpacing="16">
+    <!-- Left: Open Shift / Current Shift Reconciliation -->
+    <Border Grid.Column="0" Classes="card">
+      <ScrollViewer>
+        <StackPanel Spacing="10">
+          <TextBlock Text="Quản lý Ca làm việc &amp; Két tiền" FontSize="15.5" FontWeight="Bold" />
+
+          <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="8">
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" FontSize="12" TextWrapping="Wrap" />
+          </Border>
+          <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                  Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="8">
+            <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" FontSize="12" TextWrapping="Wrap" />
+          </Border>
+
+          <!-- Open New Shift Panel -->
+          <Border IsVisible="{Binding NoOpenShift}" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="14">
+            <StackPanel Spacing="8" IsEnabled="{Binding CanOperateShift}">
+              <TextBlock Text="Chưa có ca làm việc đang mở" FontWeight="Bold" FontSize="14" />
+              <TextBlock Text="Nhập số tiền mặt đầu ca chuẩn bị trong két để bắt đầu ca thu ngân." FontSize="12" Foreground="#64748B" TextWrapping="Wrap" />
+              <TextBlock Text="Tiền mặt đầu ca (đ) *" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+              <TextBox Text="{Binding OpeningCash}" />
+              <TextBlock Text="Ghi chú mở ca" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+              <TextBox Text="{Binding OpenNote}" Watermark="VD: Ca sáng 07:00 - 14:00..." />
+              <Button Classes="primary" Content="Mở ca làm việc mới" Command="{Binding OpenShiftCommand}"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="12,10" Margin="0,4,0,0" />
+            </StackPanel>
+          </Border>
+
+          <!-- Open Shift Live Summary & Close -->
+          <StackPanel IsVisible="{Binding HasOpenShift}" Spacing="10">
+            <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="8" Padding="12">
+              <StackPanel Spacing="3">
+                <TextBlock Text="{Binding CurrentOpenShift.ShiftCode, StringFormat='CA ĐANG MỞ: {0}'}" FontSize="14.5" FontWeight="Bold" Foreground="#065F46" />
+                <TextBlock Text="{Binding CurrentOpenShift.OpenedByName, StringFormat='Nhân viên mở ca: {0}'}" FontSize="12.5" Foreground="#334155" />
+                <TextBlock Text="{Binding CurrentOpenShift.OpenedAt, StringFormat='Bắt đầu: {0}'}" FontSize="12" Foreground="#64748B" />
+              </StackPanel>
+            </Border>
+
+            <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12">
+              <StackPanel Spacing="5">
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Tiền mặt đầu ca:" FontSize="12.5" Foreground="#475569" /><TextBlock Grid.Column="1" Text="{Binding CurrentOpenShift.OpeningCash, Converter={StaticResource VndConv}}" FontWeight="SemiBold" /></Grid>
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Doanh thu tiền mặt:" FontSize="12.5" Foreground="#475569" /><TextBlock Grid.Column="1" Text="{Binding CurrentOpenShift.TotalCashSales, Converter={StaticResource VndConv}}" FontWeight="SemiBold" Foreground="#059669" /></Grid>
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Doanh thu CK / MoMo / Thẻ:" FontSize="12.5" Foreground="#475569" /><TextBlock Grid.Column="1" Text="{Binding CurrentOpenShift.TotalNonCashSales, Converter={StaticResource VndConv}}" FontWeight="SemiBold" Foreground="#2563EB" /></Grid>
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Hoàn tiền mặt (Trả hàng):" FontSize="12.5" Foreground="#475569" /><TextBlock Grid.Column="1" Text="{Binding CurrentOpenShift.TotalCashRefunds, Converter={StaticResource VndConv}}" FontWeight="SemiBold" Foreground="#DC2626" /></Grid>
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Text="Số hóa đơn trong ca:" FontSize="12.5" Foreground="#475569" /><TextBlock Grid.Column="1" Text="{Binding CurrentOpenShift.OrderCount}" FontWeight="SemiBold" /></Grid>
+                <Border BorderBrush="#CBD5E1" BorderThickness="0,1,0,0" Margin="0,4" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="KỲ VỌNG TRONG KÉT:" FontWeight="Bold" FontSize="13.5" />
+                  <TextBlock Grid.Column="1" Text="{Binding CurrentOpenShift.ExpectedCash, Converter={StaticResource VndConv}}" FontWeight="Bold" FontSize="16" Foreground="#059669" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <StackPanel Spacing="6" IsEnabled="{Binding CanOperateShift}">
+              <TextBlock Text="Tiền mặt thực kiểm cuối ca (đ) *" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+              <TextBox Text="{Binding ActualCash}" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="Chênh lệch (Thực − Kỳ vọng):" FontSize="12.5" Foreground="#475569" />
+                <TextBlock Grid.Column="1" Text="{Binding PreviewVariance, Converter={StaticResource VndConv}}" FontWeight="Bold" Foreground="#D97706" />
+              </Grid>
+              <TextBlock Text="Ghi chú chốt ca" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+              <TextBox Text="{Binding CloseNote}" Watermark="Ghi chú bàn giao két tiền..." />
+              <Button Classes="danger" Content="Chốt ca &amp; Đối soát két tiền" Command="{Binding CloseShiftCommand}"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="12,10" Margin="0,4,0,0" />
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+
+    <!-- Right: Shift History -->
+    <Border Grid.Column="1" Classes="card">
+      <Grid RowDefinitions="Auto,*">
+        <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,12">
+          <TextBlock Text="Lịch sử Ca làm việc &amp; Đối soát két" FontSize="15.5" FontWeight="Bold" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBox Width="135" Text="{Binding FromDateText}" Watermark="Từ yyyy-MM-dd" />
+            <TextBox Width="135" Text="{Binding ToDateText}" Watermark="Đến yyyy-MM-dd" />
+            <Button Classes="primary" Content="Lọc" Command="{Binding LoadCommand}" />
+            <Button Classes="secondary" Content="Tất cả" Command="{Binding ClearFilterCommand}" />
+          </StackPanel>
+        </StackPanel>
+
+        <DataGrid Grid.Row="1" ItemsSource="{Binding ShiftHistory}" AutoGenerateColumns="False" IsReadOnly="True">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Mã ca" Binding="{Binding ShiftCode}" Width="Auto" />
+            <DataGridTextColumn Header="Nhân viên" Binding="{Binding OpenedByName}" Width="*" MinWidth="135" />
+            <DataGridTextColumn Header="Đầu ca" Binding="{Binding OpeningCash, Converter={StaticResource VndConv}}" Width="Auto" />
+            <DataGridTextColumn Header="Kỳ vọng" Binding="{Binding ExpectedCash, Converter={StaticResource VndConv}}" Width="Auto" />
+            <DataGridTextColumn Header="Thực kiểm" Binding="{Binding ActualCash, Converter={StaticResource VndConv}}" Width="Auto" />
+            <DataGridTextColumn Header="Lệch" Binding="{Binding VarianceCash, Converter={StaticResource VndConv}}" Width="Auto" />
+            <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status, Converter={StaticResource ShiftStatusViConv}}" Width="Auto" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

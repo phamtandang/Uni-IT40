@@ -1,6 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
-using MiniMartPOS.Wpf.ViewModels;
+using MiniMartPOS.Presentation.ViewModels;
 
 namespace MiniMartPOS.Wpf.Windows;
 

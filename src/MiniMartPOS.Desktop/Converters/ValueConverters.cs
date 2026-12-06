@@ -168,19 +168,6 @@ public sealed class BoolToActiveTextConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Avalonia.Data.BindingOperations.DoNothing;
 }
 
-public sealed class DiffQtyBrushConverter : IValueConverter
-{
-    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        var diff = value is int d ? d : 0;
-        if (diff < 0) return SolidColorBrush.Parse("#DC2626");
-        if (diff > 0) return SolidColorBrush.Parse("#059669");
-        return SolidColorBrush.Parse("#334155");
-    }
-
-    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Avalonia.Data.BindingOperations.DoNothing;
-}
-
 public sealed class LowStockBrushConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -205,6 +192,31 @@ public sealed class PurchaseOrderStatusViConverter : IValueConverter
         PurchaseOrderStatus.CANCELLED => "Đã hủy",
         _ => value?.ToString() ?? string.Empty
     };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Avalonia.Data.BindingOperations.DoNothing;
+}
+
+public sealed class ShiftStatusViConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is ShiftStatus st
+        ? (st == ShiftStatus.OPEN ? "Đang mở ca" : "Đã chốt ca")
+        : string.Empty;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Avalonia.Data.BindingOperations.DoNothing;
+}
+
+public sealed class PointTxTypeViConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is PointTransactionType t
+        ? t switch
+        {
+            PointTransactionType.EARN => "Tích điểm",
+            PointTransactionType.REDEEM => "Đổi điểm",
+            PointTransactionType.REFUND_EARN => "Hoàn trừ điểm tích",
+            PointTransactionType.REFUND_REDEEM => "Hoàn lại điểm đổi",
+            _ => t.ToString()
+        }
+        : string.Empty;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Avalonia.Data.BindingOperations.DoNothing;
 }

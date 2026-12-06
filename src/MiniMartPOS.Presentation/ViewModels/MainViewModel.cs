@@ -6,7 +6,7 @@ using MiniMartPOS.Core.Entities;
 using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
 
-namespace MiniMartPOS.Desktop.ViewModels;
+namespace MiniMartPOS.Presentation.ViewModels;
 
 public enum NavSection
 {
@@ -15,6 +15,8 @@ public enum NavSection
     Products,
     Customers,
     Inventory,
+    Shifts,
+    SuppliersAudit,
     Dashboard,
     Users
 }
@@ -45,6 +47,12 @@ public sealed partial class MainViewModel : ObservableObject
         _session.HasReadAccess(AppFunction.STOCK_RECEIPT) ||
         _session.HasReadAccess(AppFunction.STOCK_CHECK) ||
         _session.HasReadAccess(AppFunction.STOCK_ISSUE);
+    public bool CanAccessShifts =>
+        _session.HasReadAccess(AppFunction.POS_SALES) ||
+        _session.HasReadAccess(AppFunction.REPORTS_ANALYTICS);
+    public bool CanAccessSuppliersAudit =>
+        _session.HasReadAccess(AppFunction.STOCK_RECEIPT) ||
+        _session.HasReadAccess(AppFunction.USER_RACI_ADMIN);
     public bool CanAccessDashboard => _session.HasReadAccess(AppFunction.REPORTS_ANALYTICS);
     public bool CanAccessUsers => _session.HasReadAccess(AppFunction.USER_RACI_ADMIN);
 
@@ -54,6 +62,8 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsProductsActive => ActiveSection == NavSection.Products;
     public bool IsCustomersActive => ActiveSection == NavSection.Customers;
     public bool IsInventoryActive => ActiveSection == NavSection.Inventory;
+    public bool IsShiftsActive => ActiveSection == NavSection.Shifts;
+    public bool IsSuppliersAuditActive => ActiveSection == NavSection.SuppliersAudit;
     public bool IsUsersActive => ActiveSection == NavSection.Users;
 
     public event Action? LogoutRequested;
@@ -74,6 +84,8 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsProductsActive));
         OnPropertyChanged(nameof(IsCustomersActive));
         OnPropertyChanged(nameof(IsInventoryActive));
+        OnPropertyChanged(nameof(IsShiftsActive));
+        OnPropertyChanged(nameof(IsSuppliersAuditActive));
         OnPropertyChanged(nameof(IsUsersActive));
     }
 
@@ -85,6 +97,8 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CanAccessProducts));
         OnPropertyChanged(nameof(CanAccessCustomers));
         OnPropertyChanged(nameof(CanAccessInventory));
+        OnPropertyChanged(nameof(CanAccessShifts));
+        OnPropertyChanged(nameof(CanAccessSuppliersAudit));
         OnPropertyChanged(nameof(CanAccessDashboard));
         OnPropertyChanged(nameof(CanAccessUsers));
 
@@ -105,6 +119,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (CanAccessProducts) return NavSection.Products;
         if (CanAccessCustomers) return NavSection.Customers;
         if (CanAccessInventory) return NavSection.Inventory;
+        if (CanAccessShifts) return NavSection.Shifts;
+        if (CanAccessSuppliersAudit) return NavSection.SuppliersAudit;
         if (CanAccessUsers) return NavSection.Users;
         return null;
     }
@@ -116,7 +132,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             case NavSection.Pos when CanAccessPos:
                 ActiveSection = section;
-                PageTitle = "Bán hàng tại quầy (POS) — Quét mã vạch & In BM01";
+                PageTitle = "Bán hàng tại quầy (POS) — Đa ĐVT, Đổi điểm & In BM01";
                 var posVm = _services.GetRequiredService<PosViewModel>();
                 CurrentViewModel = posVm;
                 await posVm.LoadAsync();
@@ -124,7 +140,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             case NavSection.Orders when CanAccessOrders:
                 ActiveSection = section;
-                PageTitle = "Quản lý Hóa đơn bán hàng (BM01) & Hoàn kho";
+                PageTitle = "Quản lý Hóa đơn (BM01), Hủy đơn & Trả hàng một phần";
                 var ordersVm = _services.GetRequiredService<OrdersViewModel>();
                 CurrentViewModel = ordersVm;
                 await ordersVm.LoadAsync();
@@ -132,7 +148,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             case NavSection.Products when CanAccessProducts:
                 ActiveSection = section;
-                PageTitle = "Quản lý Danh mục & Hàng hóa (Cảnh báo BM02)";
+                PageTitle = "Quản lý Danh mục, Hàng hóa & Quy đổi ĐVT";
                 var prodVm = _services.GetRequiredService<ProductsViewModel>();
                 CurrentViewModel = prodVm;
                 await prodVm.LoadAsync();
@@ -140,7 +156,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             case NavSection.Customers when CanAccessCustomers:
                 ActiveSection = section;
-                PageTitle = "Quản lý Khách hàng thành viên & Điểm tích lũy";
+                PageTitle = "Khách hàng thành viên & Sổ cái Điểm tích lũy";
                 var custVm = _services.GetRequiredService<CustomersViewModel>();
                 CurrentViewModel = custVm;
                 await custVm.LoadAsync();
@@ -148,15 +164,31 @@ public sealed partial class MainViewModel : ObservableObject
 
             case NavSection.Inventory when CanAccessInventory:
                 ActiveSection = section;
-                PageTitle = "Nghiệp vụ Kho (Đặt BM02 · Nhập BM03 · Kiểm BM04 · Xuất BM05)";
+                PageTitle = "Nghiệp vụ Kho (BM02–BM05) & Quản lý Lô HSD (FEFO)";
                 var invVm = _services.GetRequiredService<InventoryViewModel>();
                 CurrentViewModel = invVm;
                 await invVm.LoadAsync();
                 break;
 
+            case NavSection.Shifts when CanAccessShifts:
+                ActiveSection = section;
+                PageTitle = "Quản lý Ca làm việc & Đối soát Két tiền Thu ngân";
+                var shiftVm = _services.GetRequiredService<ShiftsViewModel>();
+                CurrentViewModel = shiftVm;
+                await shiftVm.LoadAsync();
+                break;
+
+            case NavSection.SuppliersAudit when CanAccessSuppliersAudit:
+                ActiveSection = section;
+                PageTitle = "Nhà cung cấp (NCC) & Nhật ký Kiểm toán (Audit Log)";
+                var supVm = _services.GetRequiredService<SuppliersAuditViewModel>();
+                CurrentViewModel = supVm;
+                await supVm.LoadAsync();
+                break;
+
             case NavSection.Dashboard when CanAccessDashboard:
                 ActiveSection = section;
-                PageTitle = "Tổng quan & Báo cáo Thống kê Doanh thu";
+                PageTitle = "Tổng quan Doanh thu, Lợi nhuận, FEFO & Sổ S1-HKD";
                 var dashVm = _services.GetRequiredService<DashboardViewModel>();
                 CurrentViewModel = dashVm;
                 await dashVm.LoadAsync();
@@ -164,7 +196,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             case NavSection.Users when CanAccessUsers:
                 ActiveSection = section;
-                PageTitle = "Quản lý Nhân sự, 5 Trạng thái User & Phân quyền RACI";
+                PageTitle = "Quản trị Nhân sự, RACI, Cấu hình HKD & Sao lưu WAL";
                 var usersVm = _services.GetRequiredService<UsersViewModel>();
                 CurrentViewModel = usersVm;
                 await usersVm.LoadAsync();

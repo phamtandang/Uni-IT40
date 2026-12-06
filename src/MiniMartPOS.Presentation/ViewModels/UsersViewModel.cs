@@ -1,13 +1,13 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MiniMartPOS.Core.Config;
 using MiniMartPOS.Core.DTOs;
 using MiniMartPOS.Core.Entities;
 using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
 
-namespace MiniMartPOS.Wpf.ViewModels;
+namespace MiniMartPOS.Presentation.ViewModels;
 
 public sealed partial class EditableRaciRow : ObservableObject
 {
@@ -35,6 +35,9 @@ public sealed partial class UsersViewModel : ObservableObject
     private readonly SessionContext _session;
 
     [ObservableProperty]
+    private int _selectedTabIndex;
+
+    [ObservableProperty]
     private UserDto? _selectedUser;
 
     [ObservableProperty]
@@ -42,6 +45,9 @@ public sealed partial class UsersViewModel : ObservableObject
 
     [ObservableProperty]
     private UserRole _editRole = UserRole.CASHIER;
+
+    [ObservableProperty]
+    private bool _isResignConfirmVisible;
 
     [ObservableProperty]
     private string _newUsername = string.Empty;
@@ -149,14 +155,15 @@ public sealed partial class UsersViewModel : ObservableObject
             StoreMomoPhone = settings.MomoPhone;
             StoreMomoName = settings.MomoName;
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi tải dữ liệu quản trị");
         }
     }
 
     partial void OnSelectedUserChanged(UserDto? value)
     {
+        IsResignConfirmVisible = false;
         SelectedUserRaciRows.Clear();
         if (value is null) return;
         EditFullName = value.FullName;
@@ -181,9 +188,9 @@ public sealed partial class UsersViewModel : ObservableObject
             StatusMessage = $"Đã cập nhật thông tin nhân viên \"{updated.Username}\" ({updated.FullName} · {updated.Role})";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi cập nhật nhân viên");
         }
     }
 
@@ -207,9 +214,9 @@ public sealed partial class UsersViewModel : ObservableObject
             await LoadAsync();
             SelectedUser = Users.FirstOrDefault(u => u.Id == created.Id);
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi tạo tài khoản");
         }
     }
 
@@ -223,7 +230,26 @@ public sealed partial class UsersViewModel : ObservableObject
     private Task SuspendUserAsync(UserDto? user) => ChangeStatusAsync(user, UserStatus.SUSPENDED, "tạm đình chỉ");
 
     [RelayCommand]
-    private Task ResignUserAsync(UserDto? user) => ChangeStatusAsync(user, UserStatus.RESIGNED, "chuyển trạng thái nghỉ việc");
+    private void RequestResignUser()
+    {
+        if (SelectedUser is null || !CanManageUsers) return;
+        ErrorMessage = null;
+        StatusMessage = null;
+        IsResignConfirmVisible = true;
+    }
+
+    [RelayCommand]
+    private void DismissResignConfirm()
+    {
+        IsResignConfirmVisible = false;
+    }
+
+    [RelayCommand]
+    private async Task ResignUserAsync(UserDto? user)
+    {
+        IsResignConfirmVisible = false;
+        await ChangeStatusAsync(user, UserStatus.RESIGNED, "chuyển trạng thái nghỉ việc");
+    }
 
     private async Task ChangeStatusAsync(UserDto? user, UserStatus targetStatus, string actionLabel)
     {
@@ -237,14 +263,14 @@ public sealed partial class UsersViewModel : ObservableObject
             StatusMessage = $"Đã {actionLabel} tài khoản \"{updated.Username}\" -> {updated.Status}";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi chuyển trạng thái tài khoản");
         }
     }
 
     [RelayCommand]
-    private async Task ResetPasswordAsync()
+    public async Task ResetPasswordAsync()
     {
         if (SelectedUser is null) return;
         ErrorMessage = null;
@@ -266,9 +292,9 @@ public sealed partial class UsersViewModel : ObservableObject
             StatusMessage = $"Đã đặt lại mật khẩu cho \"{updated.Username}\" (yêu cầu đổi mật khẩu lần tới)";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi đặt lại mật khẩu");
         }
     }
 
@@ -287,9 +313,9 @@ public sealed partial class UsersViewModel : ObservableObject
             StatusMessage = $"Đã cập nhật ma trận RACI cho \"{updated.FullName}\"";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi lưu ma trận RACI");
         }
     }
 
@@ -305,9 +331,9 @@ public sealed partial class UsersViewModel : ObservableObject
             StatusMessage = $"Đã khôi phục ma trận RACI mặc định theo vai trò {updated.Role} cho \"{updated.Username}\"";
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi khôi phục RACI mặc định");
         }
     }
 
@@ -332,9 +358,9 @@ public sealed partial class UsersViewModel : ObservableObject
                 StoreMomoName));
             StatusMessage = $"Đã lưu cấu hình cửa hàng \"{updated.StoreName}\" ({updated.Hotline} · {updated.UpdatedAt})";
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi lưu cấu hình cửa hàng");
         }
     }
 
@@ -346,7 +372,7 @@ public sealed partial class UsersViewModel : ObservableObject
         try
         {
             var backupDir = Path.Combine(AppContext.BaseDirectory, "backups");
-            var fileName = $"minimart_backup_{DateTime.Now:yyyyMMdd_HHmmss}.db";
+            var fileName = $"minimart_backup_{VietnamClock.Now:yyyyMMdd_HHmmss}.db";
             var targetPath = Path.Combine(backupDir, fileName);
 
             var res = await _backupService.CreateBackupAsync(targetPath);
@@ -355,13 +381,9 @@ public sealed partial class UsersViewModel : ObservableObject
             BackupStatusText = $"Sao lưu thành công lúc {res.CreatedAt} · {sizeKb:N1} KB · {integrity}\nTệp: {res.FilePath}";
             StatusMessage = $"Đã sao lưu CSDL SQLite (WAL VACUUM INTO): {res.FilePath} ({sizeKb:N1} KB, {integrity})";
         }
-        catch (AppException ex)
-        {
-            ErrorMessage = ex.Message;
-        }
         catch (Exception ex)
         {
-            ErrorMessage = $"Lỗi sao lưu CSDL: {ex.Message}";
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi sao lưu CSDL");
         }
     }
 }

@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MiniMartPOS.Tests", "MiniMa
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MiniMartPOS.Desktop", "MiniMartPOS.Desktop\MiniMartPOS.Desktop.csproj", "{89C841D9-D260-485E-A6EE-A1224EDF9808}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MiniMartPOS.Presentation", "MiniMartPOS.Presentation\MiniMartPOS.Presentation.csproj", "{5DD3A797-E84B-4F93-9A09-366702D4A56F}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -69,6 +71,18 @@ Global
 		{89C841D9-D260-485E-A6EE-A1224EDF9808}.Release|x64.Build.0 = Release|Any CPU
 		{89C841D9-D260-485E-A6EE-A1224EDF9808}.Release|x86.ActiveCfg = Release|Any CPU
 		{89C841D9-D260-485E-A6EE-A1224EDF9808}.Release|x86.Build.0 = Release|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Debug|x64.Build.0 = Debug|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Debug|x86.Build.0 = Debug|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Release|x64.ActiveCfg = Release|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Release|x64.Build.0 = Release|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Release|x86.ActiveCfg = Release|Any CPU
+		{5DD3A797-E84B-4F93-9A09-366702D4A56F}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

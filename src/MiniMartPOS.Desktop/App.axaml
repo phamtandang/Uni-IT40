@@ -15,9 +15,10 @@
     <conv:RaciLevelViConverter x:Key="RaciViConv" />
     <conv:StockIssueTypeViConverter x:Key="IssueTypeViConv" />
     <conv:BoolToActiveTextConverter x:Key="ActiveTextConv" />
-    <conv:DiffQtyBrushConverter x:Key="DiffBrushConv" />
     <conv:LowStockBrushConverter x:Key="LowStockBrushConv" />
     <conv:PurchaseOrderStatusViConverter x:Key="PoStatusViConv" />
+    <conv:ShiftStatusViConverter x:Key="ShiftStatusViConv" />
+    <conv:PointTxTypeViConverter x:Key="PointTxViConv" />
   </Application.Resources>
 
   <Application.Styles>

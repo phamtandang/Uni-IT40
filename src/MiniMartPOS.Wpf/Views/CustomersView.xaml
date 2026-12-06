@@ -101,6 +101,17 @@
                             Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibilityConverter}}"
                             Command="{Binding DeleteCustomerCommand}" CommandParameter="{Binding SelectedCustomer}" />
                 </StackPanel>
+
+                <Separator Margin="0,14,0,10" />
+                <TextBlock Text="Sổ cái Lịch sử Điểm tích lũy (PointTransaction)" FontWeight="Bold" FontSize="13" Margin="0,0,0,6" />
+                <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding PointHistory}" Height="185">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Loại" Binding="{Binding Type, Converter={StaticResource PointTxTypeViConverter}}" Width="105" />
+                        <DataGridTextColumn Header="Biến động" Binding="{Binding PointsDelta, StringFormat='+#;-#;0'}" Width="70" />
+                        <DataGridTextColumn Header="Số dư" Binding="{Binding BalanceAfter}" Width="55" />
+                        <DataGridTextColumn Header="Thời gian" Binding="{Binding CreatedAt}" Width="*" />
+                    </DataGrid.Columns>
+                </DataGrid>
             </StackPanel>
         </Border>
     </Grid>

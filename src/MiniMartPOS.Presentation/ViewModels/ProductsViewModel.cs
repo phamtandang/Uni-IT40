@@ -6,7 +6,7 @@ using MiniMartPOS.Core.Entities;
 using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
 
-namespace MiniMartPOS.Wpf.ViewModels;
+namespace MiniMartPOS.Presentation.ViewModels;
 
 public sealed partial class ProductsViewModel : ObservableObject
 {
@@ -26,7 +26,6 @@ public sealed partial class ProductsViewModel : ObservableObject
     [ObservableProperty]
     private ProductDto? _selectedProduct;
 
-    // Form fields
     [ObservableProperty]
     private int? _editingProductId;
 
@@ -52,14 +51,15 @@ public sealed partial class ProductsViewModel : ObservableObject
     private decimal _formSalePrice;
 
     [ObservableProperty]
-    private int _formStockQty;
+    private decimal _formStockQty;
 
     [ObservableProperty]
-    private int _formMinStock = 5;
+    private decimal _formMinStock = 5m;
 
     [ObservableProperty]
     private bool _formIsActive = true;
 
+    // --- Category Manager ---
     [ObservableProperty]
     private string _newCategoryName = string.Empty;
 
@@ -72,6 +72,19 @@ public sealed partial class ProductsViewModel : ObservableObject
     [ObservableProperty]
     private bool _showCategoryManager;
 
+    // --- Multi-Unit Conversion (ProductUnit) ---
+    [ObservableProperty]
+    private string _newUnitName = string.Empty;
+
+    [ObservableProperty]
+    private decimal _newUnitFactor = 24m;
+
+    [ObservableProperty]
+    private string _newUnitBarcode = string.Empty;
+
+    [ObservableProperty]
+    private decimal _newUnitSalePrice;
+
     [ObservableProperty]
     private string? _errorMessage;
 
@@ -82,10 +95,12 @@ public sealed partial class ProductsViewModel : ObservableObject
     public bool IsEditing => EditingProductId.HasValue;
     public bool CanEditStockQty => CanEditProducts && !IsEditing;
     public bool IsEditingCategory => SelectedCategoryForEdit is not null;
+    public string FormHeading => IsEditing ? $"Chỉnh sửa sản phẩm (#{EditingProductId})" : "Thêm sản phẩm mới";
 
     public ObservableCollection<CategoryDto> FilterCategories { get; } = [];
     public ObservableCollection<CategoryDto> FormCategories { get; } = [];
     public ObservableCollection<ProductDto> Products { get; } = [];
+    public ObservableCollection<ProductUnitDto> SelectedProductUnits { get; } = [];
 
     public ProductsViewModel(IProductService productService, ICategoryService categoryService, SessionContext session)
     {
@@ -113,32 +128,43 @@ public sealed partial class ProductsViewModel : ObservableObject
             FormCategory = FormCategories.FirstOrDefault(c => c.Id == prevFormCatId) ?? FormCategories.FirstOrDefault();
 
             await RefreshProductsAsync();
+            if (SelectedProduct is null && Products.Count > 0)
+            {
+                SelectedProduct = Products[0];
+            }
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi tải danh mục & sản phẩm");
         }
     }
 
     [RelayCommand]
-    private async Task RefreshProductsAsync()
+    public async Task RefreshProductsAsync()
     {
         ErrorMessage = null;
         try
         {
+            var prevId = SelectedProduct?.Id;
             int? catId = SelectedFilterCategory is { Id: > 0 } ? SelectedFilterCategory.Id : null;
             var list = await _productService.GetProductsAsync(SearchText, catId, LowStockOnly, activeOnly: false);
             Products.Clear();
             foreach (var p in list) Products.Add(p);
+            if (prevId.HasValue)
+            {
+                var updatedSel = Products.FirstOrDefault(p => p.Id == prevId.Value);
+                if (updatedSel is not null) SelectedProduct = updatedSel;
+            }
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi tải danh sách sản phẩm");
         }
     }
 
     partial void OnSelectedProductChanged(ProductDto? value)
     {
+        SelectedProductUnits.Clear();
         if (value is null) return;
         EditingProductId = value.Id;
         FormCategory = FormCategories.FirstOrDefault(c => c.Id == value.CategoryId);
@@ -151,8 +177,13 @@ public sealed partial class ProductsViewModel : ObservableObject
         FormStockQty = value.StockQty;
         FormMinStock = value.MinStock;
         FormIsActive = value.IsActive;
+        if (value.Units is not null)
+        {
+            foreach (var u in value.Units) SelectedProductUnits.Add(u);
+        }
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(CanEditStockQty));
+        OnPropertyChanged(nameof(FormHeading));
     }
 
     [RelayCommand]
@@ -170,9 +201,11 @@ public sealed partial class ProductsViewModel : ObservableObject
         FormStockQty = 0;
         FormMinStock = 5;
         FormIsActive = true;
+        SelectedProductUnits.Clear();
         ErrorMessage = null;
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(CanEditStockQty));
+        OnPropertyChanged(nameof(FormHeading));
     }
 
     [RelayCommand]
@@ -225,35 +258,81 @@ public sealed partial class ProductsViewModel : ObservableObject
 
             await RefreshProductsAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi lưu sản phẩm");
         }
     }
 
     [RelayCommand]
     private async Task ToggleActiveAsync(ProductDto? product)
     {
-        if (product is null) return;
+        var target = product ?? SelectedProduct;
+        if (target is null) return;
         ErrorMessage = null;
         StatusMessage = null;
         try
         {
-            if (product.IsActive)
+            if (target.IsActive)
             {
-                await _productService.SoftDeleteAsync(product.Id);
-                StatusMessage = $"Đã ngừng kinh doanh \"{product.Name}\"";
+                await _productService.SoftDeleteAsync(target.Id);
+                StatusMessage = $"Đã ngừng kinh doanh \"{target.Name}\"";
             }
             else
             {
-                await _productService.UpdateAsync(product.Id, new UpdateProductRequest(IsActive: true));
-                StatusMessage = $"Đã khôi phục kinh doanh \"{product.Name}\"";
+                await _productService.UpdateAsync(target.Id, new UpdateProductRequest(IsActive: true));
+                StatusMessage = $"Đã khôi phục kinh doanh \"{target.Name}\"";
             }
             await RefreshProductsAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi đổi trạng thái sản phẩm");
+        }
+    }
+
+    [RelayCommand]
+    public async Task AddProductUnitAsync()
+    {
+        if (!EditingProductId.HasValue)
+        {
+            ErrorMessage = "Vui lòng chọn sản phẩm trước khi thêm đơn vị quy đổi";
+            return;
+        }
+        ErrorMessage = null;
+        StatusMessage = null;
+        try
+        {
+            var created = await _productService.AddUnitAsync(
+                EditingProductId.Value,
+                new SaveProductUnitRequest(NewUnitName, NewUnitFactor, NewUnitBarcode, NewUnitSalePrice));
+            NewUnitName = string.Empty;
+            NewUnitBarcode = string.Empty;
+            NewUnitSalePrice = 0m;
+            StatusMessage = $"Đã thêm đơn vị quy đổi \"{created.UnitName}\" (x{created.ConversionFactor:0.###})";
+            await RefreshProductsAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi thêm đơn vị quy đổi");
+        }
+    }
+
+    [RelayCommand]
+    public async Task DeleteProductUnitAsync(ProductUnitDto? unit)
+    {
+        if (unit is null) return;
+        ErrorMessage = null;
+        StatusMessage = null;
+        try
+        {
+            await _productService.DeleteUnitAsync(unit.Id);
+            StatusMessage = $"Đã xóa đơn vị quy đổi \"{unit.UnitName}\"";
+            await RefreshProductsAsync();
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi xóa đơn vị quy đổi");
         }
     }
 
@@ -307,9 +386,9 @@ public sealed partial class ProductsViewModel : ObservableObject
             await LoadAsync();
             FormCategory = FormCategories.FirstOrDefault(c => c.Id == cat.Id);
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi lưu danh mục");
         }
     }
 
@@ -327,9 +406,9 @@ public sealed partial class ProductsViewModel : ObservableObject
             ResetCategoryForm();
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi xóa danh mục");
         }
     }
 }

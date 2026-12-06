@@ -92,10 +92,24 @@ public sealed class DatabaseBackupService : IDatabaseBackupService
         }
 
         var sizeBytes = new FileInfo(fullPath).Length;
+        var createdAt = VietnamClock.NowTimestamp;
+
+        await using (var logDb = await _dbFactory.CreateDbContextAsync().ConfigureAwait(false))
+        {
+            AuditLogWriter.AddEntry(
+                logDb,
+                _session,
+                "DB_BACKUP",
+                "Database",
+                Path.GetFileName(fullPath),
+                $"Sao lưu SQLite WAL (VACUUM INTO): {sizeBytes:N0} bytes · integrity_check={(integrityOk ? "OK" : "FAILED")}");
+            await logDb.SaveChangesAsync().ConfigureAwait(false);
+        }
+
         return new DatabaseBackupResult(
             FilePath: fullPath,
             SizeBytes: sizeBytes,
             IntegrityOk: integrityOk,
-            CreatedAt: VietnamClock.NowTimestamp);
+            CreatedAt: createdAt);
     }
 }

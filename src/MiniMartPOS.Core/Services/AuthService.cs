@@ -287,6 +287,8 @@ public sealed partial class AuthService : IAuthService
                 user.FullName = trimmed;
             }
 
+            var oldRole = user.Role;
+            var oldStatus = user.Status;
             var roleChanged = request.Role.HasValue && request.Role.Value != user.Role;
             if (roleChanged)
             {
@@ -302,6 +304,17 @@ public sealed partial class AuthService : IAuthService
                 {
                     user.FailedLoginCount = 0;
                 }
+            }
+
+            if (roleChanged || (targetStatus.HasValue && targetStatus.Value != oldStatus))
+            {
+                AuditLogWriter.AddEntry(
+                    db,
+                    _session,
+                    "USER_STATUS_CHANGE",
+                    "User",
+                    user.Username,
+                    $"Cập nhật tài khoản {user.Username}: Vai trò {oldRole} -> {user.Role} · Trạng thái {oldStatus} -> {user.Status}");
             }
 
             if (request.MustChangePassword.HasValue)
@@ -380,6 +393,14 @@ public sealed partial class AuthService : IAuthService
                 });
             }
         }
+
+        AuditLogWriter.AddEntry(
+            db,
+            _session,
+            "RACI_UPDATE",
+            "User",
+            user.Username,
+            $"Cập nhật {items.Count} quyền RACI cho tài khoản {user.Username}");
 
         await db.SaveChangesAsync().ConfigureAwait(false);
         var dto = ToDto(user);

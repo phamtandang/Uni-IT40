@@ -1,16 +1,24 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MiniMartPOS.Core.Config;
 using MiniMartPOS.Core.DTOs;
+using MiniMartPOS.Core.Entities;
+using MiniMartPOS.Core.Export;
 using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
 
-namespace MiniMartPOS.Desktop.ViewModels;
+namespace MiniMartPOS.Presentation.ViewModels;
 
 public sealed partial class DashboardViewModel : ObservableObject
 {
     private readonly IReportService _reportService;
+    private readonly IInventoryService _inventoryService;
+    private readonly IOrderService _orderService;
+    private readonly IStoreSettingsService _storeSettingsService;
+    private readonly SessionContext _session;
 
     [ObservableProperty]
     private string _fromDateText = string.Empty;
@@ -49,6 +57,9 @@ public sealed partial class DashboardViewModel : ObservableObject
     private decimal _grossMarginPercent;
 
     [ObservableProperty]
+    private decimal _totalRefunds;
+
+    [ObservableProperty]
     private decimal _avgOrderValue;
 
     [ObservableProperty]
@@ -58,15 +69,33 @@ public sealed partial class DashboardViewModel : ObservableObject
     private int _lowStockCount;
 
     [ObservableProperty]
+    private int _expiringBatchCount;
+
+    [ObservableProperty]
     private string? _errorMessage;
+
+    [ObservableProperty]
+    private string? _statusMessage;
 
     public ObservableCollection<PaymentBreakdownDto> PaymentBreakdown { get; } = [];
     public ObservableCollection<TopProductDto> TopProducts { get; } = [];
     public ObservableCollection<LowStockProductDto> LowStockProducts { get; } = [];
+    public ObservableCollection<ProductBatchDto> ExpiringBatches { get; } = [];
 
-    public DashboardViewModel(IReportService reportService)
+    public bool HasExpiringBatches => ExpiringBatches.Count > 0;
+
+    public DashboardViewModel(
+        IReportService reportService,
+        IInventoryService inventoryService,
+        IOrderService orderService,
+        IStoreSettingsService storeSettingsService,
+        SessionContext session)
     {
         _reportService = reportService;
+        _inventoryService = inventoryService;
+        _orderService = orderService;
+        _storeSettingsService = storeSettingsService;
+        _session = session;
     }
 
     [RelayCommand]
@@ -92,6 +121,7 @@ public sealed partial class DashboardViewModel : ObservableObject
             TotalCogs = summary.TotalCogs;
             GrossProfit = summary.GrossProfit;
             GrossMarginPercent = summary.GrossMarginPercent;
+            TotalRefunds = summary.TotalRefunds;
             AvgOrderValue = summary.AverageOrderValue;
 
             TotalActiveProducts = summary.Inventory.TotalActiveProducts;
@@ -113,10 +143,78 @@ public sealed partial class DashboardViewModel : ObservableObject
 
             LowStockProducts.Clear();
             foreach (var l in summary.LowStockProducts) LowStockProducts.Add(l);
+
+            try
+            {
+                var expiring = await _inventoryService.GetExpiringBatchesAsync(30);
+                ExpiringBatches.Clear();
+                foreach (var b in expiring) ExpiringBatches.Add(b);
+                ExpiringBatchCount = ExpiringBatches.Count;
+                OnPropertyChanged(nameof(HasExpiringBatches));
+            }
+            catch (AppException)
+            {
+                ExpiringBatches.Clear();
+                ExpiringBatchCount = 0;
+                OnPropertyChanged(nameof(HasExpiringBatches));
+            }
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi tải báo cáo tổng quan");
+        }
+    }
+
+    [RelayCommand]
+    public async Task ExportS1HkdAsync()
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+
+        if (!TryParseOptionalDate(FromDateText, "Từ ngày", out var fromDate) ||
+            !TryParseOptionalDate(ToDateText, "Đến ngày", out var toDate))
+        {
+            return;
+        }
+
+        if (!_session.HasReadAccess(AppFunction.ORDER_HISTORY))
+        {
+            ErrorMessage = "Tài khoản cần quyền xem Lịch sử hóa đơn (ORDER_HISTORY) để xuất sổ S1-HKD";
+            return;
+        }
+
+        try
+        {
+            StoreInfo storeInfo;
+            try
+            {
+                storeInfo = (await _storeSettingsService.GetAsync()).ToStoreInfo();
+            }
+            catch (AppException)
+            {
+                storeInfo = StoreConfig.Default;
+            }
+
+            var orders = await _orderService.GetOrdersAsync(OrderStatus.COMPLETED, null, fromDate, toDate, page: 1, pageSize: 200);
+            var returns = await _orderService.GetOrderReturnsAsync(null, fromDate, toDate, page: 1, pageSize: 200);
+
+            var html = DocumentExportHelper.ExportHkdRevenueBookHtml(orders, returns, fromDate, toDate, storeInfo);
+            var csv = DocumentExportHelper.ExportHkdRevenueBookCsv(orders, returns);
+
+            var dir = Path.Combine(AppContext.BaseDirectory, "exports");
+            Directory.CreateDirectory(dir);
+            var stamp = VietnamClock.Now.ToString("yyyyMMdd_HHmmss");
+            var htmlPath = Path.Combine(dir, $"S1-HKD_{stamp}.html");
+            var csvPath = Path.Combine(dir, $"S1-HKD_{stamp}.csv");
+
+            File.WriteAllText(htmlPath, html, Encoding.UTF8);
+            File.WriteAllText(csvPath, csv, Encoding.UTF8);
+
+            StatusMessage = $"Đã xuất Sổ doanh thu S1-HKD (TT 88/2021/TT-BTC): {htmlPath}";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi xuất Sổ S1-HKD");
         }
     }
 

@@ -99,6 +99,14 @@ public sealed partial class StoreSettingsService : IStoreSettingsService
         entity.MomoName = momoName;
         entity.UpdatedAt = VietnamClock.NowTimestamp;
 
+        AuditLogWriter.AddEntry(
+            db,
+            _session,
+            "STORE_SETTINGS_UPDATE",
+            "StoreSetting",
+            "1",
+            $"Cập nhật cấu hình cửa hàng: {storeName} · Hotline {hotline} · {bankCode} ({bankBin})");
+
         await db.SaveChangesAsync().ConfigureAwait(false);
         return ToDto(entity);
     }

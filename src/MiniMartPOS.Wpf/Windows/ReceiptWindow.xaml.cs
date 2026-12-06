@@ -21,10 +21,16 @@ public partial class ReceiptWindow : Window
         var dlg = new PrintDialog();
         if (dlg.ShowDialog() == true)
         {
-            var doc = _vm.Document;
-            doc.PageHeight = dlg.PrintableAreaHeight;
-            doc.ColumnWidth = doc.PageWidth - doc.PagePadding.Left - doc.PagePadding.Right;
-            IDocumentPaginatorSource idp = doc;
+            // Build a separate FlowDocument for printing so preview PageHeight is never mutated
+            var printDoc = Printing.ReceiptDocumentBuilder.Build(
+                _vm.Order,
+                _vm.Store,
+                _vm.PaperSize,
+                _vm.QrMode,
+                _vm.PointsEarned);
+            printDoc.PageHeight = dlg.PrintableAreaHeight;
+            printDoc.ColumnWidth = printDoc.PageWidth - printDoc.PagePadding.Left - printDoc.PagePadding.Right;
+            IDocumentPaginatorSource idp = printDoc;
             dlg.PrintDocument(idp.DocumentPaginator, $"MiniMartPOS - {_vm.Order.OrderCode}");
         }
     }

@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+             xmlns:vm="clr-namespace:MiniMartPOS.Presentation.ViewModels;assembly=MiniMartPOS.Presentation"
              x:Class="MiniMartPOS.Desktop.Views.OrdersView"
              x:DataType="vm:OrdersViewModel">
   <Grid>
@@ -80,16 +80,49 @@
           <TextBlock Grid.Row="1" Text="Danh sách mặt hàng đã bán (Snapshot tại thời điểm thanh toán):"
                      FontSize="12.5" FontWeight="SemiBold" Foreground="#475569" Margin="0,12,0,6" />
 
-          <DataGrid Grid.Row="2" ItemsSource="{Binding SelectedOrder.Items}" AutoGenerateColumns="False" IsReadOnly="True">
+          <DataGrid Grid.Row="2" ItemsSource="{Binding SelectedOrder.Items}" SelectedItem="{Binding SelectedReturnOrderItem}"
+                    AutoGenerateColumns="False" IsReadOnly="True">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Mặt hàng" Binding="{Binding ProductName}" Width="*" />
-              <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="Auto" />
+              <DataGridTextColumn Header="Mặt hàng" Binding="{Binding ProductName}" Width="*" MinWidth="150" />
+              <DataGridTextColumn Header="ĐVT" Binding="{Binding UnitName}" Width="Auto" />
+              <DataGridTextColumn Header="SL" Binding="{Binding Quantity, StringFormat='0.###'}" Width="Auto" />
               <DataGridTextColumn Header="Đơn giá" Binding="{Binding UnitPrice, Converter={StaticResource VndConv}}" Width="Auto" />
               <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" />
             </DataGrid.Columns>
           </DataGrid>
 
-          <StackPanel Grid.Row="3" Spacing="8" Margin="0,12,0,0">
+          <StackPanel Grid.Row="3" Spacing="8" Margin="0,10,0,0">
+            <!-- Partial Return Panel -->
+            <Border IsVisible="{Binding CanReturnSelectedOrder}" Background="#FFFBEB" BorderBrush="#FDE68A"
+                    BorderThickness="1" CornerRadius="8" Padding="10">
+              <StackPanel Spacing="6">
+                <TextBlock Text="Trả hàng một phần (RACI A — Chọn mặt hàng ở bảng trên)" FontSize="12" FontWeight="Bold" Foreground="#92400E" />
+                <Grid ColumnDefinitions="64,135,*,Auto" ColumnSpacing="6">
+                  <TextBox Grid.Column="0" Text="{Binding ReturnQty}" Watermark="SL trả" />
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding RefundMethods}" SelectedItem="{Binding ReturnRefundMethod}" HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding, Converter={StaticResource PayViConv}}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <TextBox Grid.Column="2" Text="{Binding ReturnReason}" Watermark="Lý do trả hàng..." />
+                  <Button Grid.Column="3" Classes="secondary" Content="Trả hàng" Padding="10,6" Command="{Binding CreatePartialReturnCommand}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Return History -->
+            <StackPanel IsVisible="{Binding HasOrderReturns}" Spacing="4">
+              <TextBlock Text="Phiếu trả hàng đã lập cho đơn này:" FontSize="11.5" FontWeight="SemiBold" Foreground="#B45309" />
+              <DataGrid ItemsSource="{Binding SelectedOrderReturns}" AutoGenerateColumns="False" IsReadOnly="True" MaxHeight="100">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Mã trả" Binding="{Binding ReturnCode}" Width="Auto" />
+                  <DataGridTextColumn Header="Hoàn tiền" Binding="{Binding RefundAmount, Converter={StaticResource VndConv}}" Width="Auto" />
+                  <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="*" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </StackPanel>
             <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                     Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="8">
               <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" FontSize="12" TextWrapping="Wrap" />

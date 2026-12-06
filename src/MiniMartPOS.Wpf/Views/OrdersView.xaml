@@ -135,14 +135,55 @@
 
                     <DataGrid Style="{StaticResource ModernDataGrid}"
                               ItemsSource="{Binding SelectedOrder.Items}"
-                              MaxHeight="340">
+                              SelectedItem="{Binding SelectedReturnOrderItem}"
+                              MaxHeight="210">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                            <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="50" />
-                            <DataGridTextColumn Header="Đ.Giá" Binding="{Binding UnitPrice, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
-                            <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource CurrencyVndConverter}}" Width="105" />
+                            <DataGridTextColumn Header="ĐVT" Binding="{Binding UnitName}" Width="55" />
+                            <DataGridTextColumn Header="SL" Binding="{Binding Quantity, StringFormat='0.###'}" Width="50" />
+                            <DataGridTextColumn Header="Đ.Giá" Binding="{Binding UnitPrice, Converter={StaticResource CurrencyVndConverter}}" Width="85" />
+                            <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource CurrencyVndConverter}}" Width="95" />
                         </DataGrid.Columns>
                     </DataGrid>
+
+                    <!-- Partial Return Box -->
+                    <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,10,0,0"
+                            Visibility="{Binding CanReturnSelectedOrder, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel>
+                            <TextBlock Text="Trả hàng một phần (RACI A — Chọn dòng hàng ở bảng trên)" FontWeight="Bold" FontSize="12" Foreground="#92400E" Margin="0,0,0,6" />
+                            <Grid Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="75" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding ReturnQty, UpdateSourceTrigger=PropertyChanged}" ToolTip="SL trả" />
+                                <ComboBox Grid.Column="2" Style="{StaticResource ModernComboBox}" ItemsSource="{Binding RefundMethods}" SelectedItem="{Binding ReturnRefundMethod}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Converter={StaticResource PaymentMethodViConverter}}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <TextBox Grid.Column="4" Style="{StaticResource ModernTextBox}" Text="{Binding ReturnReason, UpdateSourceTrigger=PropertyChanged}" Tag="Lý do trả hàng..." />
+                            </Grid>
+                            <Button Content="Lập phiếu Trả hàng một phần" Style="{StaticResource SecondaryButton}" Height="32" Command="{Binding CreatePartialReturnCommand}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Return History -->
+                    <StackPanel Margin="0,8,0,0" Visibility="{Binding HasOrderReturns, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <TextBlock Text="Lịch sử Phiếu trả hàng của đơn này:" FontWeight="SemiBold" FontSize="11.5" Foreground="#B45309" Margin="0,0,0,4" />
+                        <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding SelectedOrderReturns}" MaxHeight="100">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Mã trả" Binding="{Binding ReturnCode}" Width="125" />
+                                <DataGridTextColumn Header="Hoàn tiền" Binding="{Binding RefundAmount, Converter={StaticResource CurrencyVndConverter}}" Width="90" />
+                                <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
                 </StackPanel>
             </DockPanel>
         </Border>

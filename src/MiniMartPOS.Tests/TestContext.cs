@@ -8,6 +8,12 @@ namespace MiniMartPOS.Tests;
 
 public sealed class TestContext : IAsyncDisposable
 {
+    static TestContext()
+    {
+        // Keep test suite fast while production defaults to OWASP 600,000 iterations
+        PasswordHasher.Iterations = 10_000;
+    }
+
     private readonly SqliteConnection _connection;
     public IDbContextFactory<MiniMartDbContext> DbFactory { get; }
     public SessionContext Session { get; } = new();
@@ -21,6 +27,9 @@ public sealed class TestContext : IAsyncDisposable
     public IReportService Reports { get; }
     public IStoreSettingsService StoreSettings { get; }
     public IDatabaseBackupService Backup { get; }
+    public ICashShiftService Shifts { get; }
+    public ISupplierService Suppliers { get; }
+    public IAuditLogService AuditLogs { get; }
 
     public TestContext()
     {
@@ -48,6 +57,9 @@ public sealed class TestContext : IAsyncDisposable
         Reports = new ReportService(DbFactory, Session);
         StoreSettings = new StoreSettingsService(DbFactory, Session);
         Backup = new DatabaseBackupService(DbFactory, Session);
+        Shifts = new CashShiftService(DbFactory, Session);
+        Suppliers = new SupplierService(DbFactory, Session);
+        AuditLogs = new AuditLogService(DbFactory, Session);
     }
 
     public MiniMartDbContext CreateDbContext() => DbFactory.CreateDbContext();

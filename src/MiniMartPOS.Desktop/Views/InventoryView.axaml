@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+             xmlns:vm="clr-namespace:MiniMartPOS.Presentation.ViewModels;assembly=MiniMartPOS.Presentation"
              x:Class="MiniMartPOS.Desktop.Views.InventoryView"
              x:DataType="vm:InventoryViewModel">
   <Grid RowDefinitions="Auto,*">
@@ -29,11 +29,21 @@
                   <Button Grid.Column="1" Classes="secondary" Content="Nạp hàng sắp hết" Padding="10,5" FontSize="12"
                           Command="{Binding LoadLowStockIntoPoCommand}" />
                 </Grid>
-                <Grid ColumnDefinitions="*,140" ColumnSpacing="8">
-                  <TextBox Grid.Column="0" Text="{Binding PoSupplierName}" Watermark="Tên nhà cung cấp *" />
-                  <TextBox Grid.Column="1" Text="{Binding PoExpectedDate}" Watermark="Giao: yyyy-MM-dd" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <ComboBox Grid.Column="0" ItemsSource="{Binding Suppliers}" SelectedItem="{Binding PoSelectedSupplier}"
+                            PlaceholderText="Chọn NCC từ danh mục..." HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Name}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <TextBox Grid.Column="1" Text="{Binding PoSupplierName}" Watermark="Hoặc nhập tên NCC *" />
                 </Grid>
-                <TextBox Text="{Binding PoNote}" Watermark="Ghi chú đơn đặt nhập hàng..." />
+                <Grid ColumnDefinitions="140,*" ColumnSpacing="8">
+                  <TextBox Grid.Column="0" Text="{Binding PoExpectedDate}" Watermark="Giao: yyyy-MM-dd" />
+                  <TextBox Grid.Column="1" Text="{Binding PoNote}" Watermark="Ghi chú đơn đặt nhập hàng..." />
+                </Grid>
               </StackPanel>
 
               <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
@@ -56,7 +66,7 @@
               <DataGrid Grid.Row="2" ItemsSource="{Binding DraftPoLines}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                  <DataGridTextColumn Header="SL đặt" Binding="{Binding OrderedQty}" Width="Auto" MinWidth="54" />
+                  <DataGridTextColumn Header="SL đặt" Binding="{Binding OrderedQty, StringFormat='0.###'}" Width="Auto" MinWidth="54" />
                   <DataGridTextColumn Header="ĐG dự kiến" Binding="{Binding EstimatedUnitCost, Converter={StaticResource VndConv}}" Width="Auto" MinWidth="82" />
                   <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" MinWidth="92" />
                   <DataGridTemplateColumn Header="" Width="36">
@@ -114,7 +124,7 @@
               <DataGrid Grid.Row="3" ItemsSource="{Binding SelectedPurchaseOrder.Items}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                  <DataGridTextColumn Header="SL đặt" Binding="{Binding OrderedQty}" Width="Auto" />
+                  <DataGridTextColumn Header="SL đặt" Binding="{Binding OrderedQty, StringFormat='0.###'}" Width="Auto" />
                   <DataGridTextColumn Header="ĐG dự kiến" Binding="{Binding EstimatedUnitCost, Converter={StaticResource VndConv}}" Width="Auto" />
                   <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" />
                 </DataGrid.Columns>
@@ -146,32 +156,47 @@
                           Command="{Binding ClearReceiptPoSelectionCommand}" />
                 </Grid>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                  <TextBox Grid.Column="0" Text="{Binding SupplierName}" Watermark="Tên nhà cung cấp..." />
-                  <TextBox Grid.Column="1" Text="{Binding ReceiptNote}" Watermark="Ghi chú phiếu nhập..." />
-                </Grid>
-              </StackPanel>
-
-              <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
-                      CornerRadius="8" Padding="10" Margin="0,10">
-                <Grid ColumnDefinitions="*,70,110,Auto" ColumnSpacing="6">
-                  <ComboBox Grid.Column="0" ItemsSource="{Binding Products}" SelectedItem="{Binding ReceiptSelectedProduct}"
-                            HorizontalAlignment="Stretch">
+                  <ComboBox Grid.Column="0" ItemsSource="{Binding Suppliers}" SelectedItem="{Binding ReceiptSelectedSupplier}"
+                            PlaceholderText="Chọn NCC từ danh mục..." HorizontalAlignment="Stretch">
                     <ComboBox.ItemTemplate>
                       <DataTemplate>
                         <TextBlock Text="{Binding Name}" />
                       </DataTemplate>
                     </ComboBox.ItemTemplate>
                   </ComboBox>
-                  <TextBox Grid.Column="1" Text="{Binding ReceiptQty}" Watermark="SL" />
-                  <TextBox Grid.Column="2" Text="{Binding ReceiptUnitCost}" Watermark="Giá nhập" />
-                  <Button Grid.Column="3" Classes="secondary" Content="+ Dòng" Command="{Binding AddReceiptLineCommand}" />
+                  <TextBox Grid.Column="1" Text="{Binding SupplierName}" Watermark="Hoặc nhập tên NCC *" />
                 </Grid>
+                <TextBox Text="{Binding ReceiptNote}" Watermark="Ghi chú phiếu nhập..." />
+              </StackPanel>
+
+              <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
+                      CornerRadius="8" Padding="10" Margin="0,10">
+                <StackPanel Spacing="6">
+                  <Grid ColumnDefinitions="*,70,110" ColumnSpacing="6">
+                    <ComboBox Grid.Column="0" ItemsSource="{Binding Products}" SelectedItem="{Binding ReceiptSelectedProduct}"
+                              HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBox Grid.Column="1" Text="{Binding ReceiptQty}" Watermark="SL" />
+                    <TextBox Grid.Column="2" Text="{Binding ReceiptUnitCost}" Watermark="Giá nhập" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,135,Auto" ColumnSpacing="6">
+                    <TextBox Grid.Column="0" Text="{Binding ReceiptBatchCode}" Watermark="Mã lô FEFO (tùy chọn)..." />
+                    <TextBox Grid.Column="1" Text="{Binding ReceiptExpiryDateText}" Watermark="HSD: yyyy-MM-dd" />
+                    <Button Grid.Column="2" Classes="secondary" Content="+ Dòng" Command="{Binding AddReceiptLineCommand}" />
+                  </Grid>
+                </StackPanel>
               </Border>
 
               <DataGrid Grid.Row="2" ItemsSource="{Binding DraftReceiptLines}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                  <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="Auto" MinWidth="46" />
+                  <DataGridTextColumn Header="SL" Binding="{Binding Quantity, StringFormat='0.###'}" Width="Auto" MinWidth="46" />
+                  <DataGridTextColumn Header="HSD" Binding="{Binding ExpiryDisplay}" Width="Auto" />
                   <DataGridTextColumn Header="Đơn giá" Binding="{Binding UnitCost, Converter={StaticResource VndConv}}" Width="Auto" MinWidth="82" />
                   <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" MinWidth="92" />
                   <DataGridTemplateColumn Header="" Width="36">
@@ -223,7 +248,7 @@
               <DataGrid Grid.Row="3" ItemsSource="{Binding SelectedReceipt.Items}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                  <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="Auto" />
+                  <DataGridTextColumn Header="SL" Binding="{Binding Quantity, StringFormat='0.###'}" Width="Auto" />
                   <DataGridTextColumn Header="Giá vốn" Binding="{Binding UnitCost, Converter={StaticResource VndConv}}" Width="Auto" />
                   <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" />
                 </DataGrid.Columns>
@@ -269,9 +294,9 @@
               <DataGrid Grid.Row="2" ItemsSource="{Binding DraftCheckLines}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                  <DataGridTextColumn Header="Sổ" Binding="{Binding SystemQty}" Width="Auto" />
-                  <DataGridTextColumn Header="Thực" Binding="{Binding ActualQty}" Width="Auto" />
-                  <DataGridTextColumn Header="Lệch" Binding="{Binding DiffQty}" Width="Auto" />
+                  <DataGridTextColumn Header="Sổ" Binding="{Binding SystemQty, StringFormat='0.###'}" Width="Auto" />
+                  <DataGridTextColumn Header="Thực" Binding="{Binding ActualQty, StringFormat='0.###'}" Width="Auto" />
+                  <DataGridTextColumn Header="Lệch" Binding="{Binding DiffQty, StringFormat='0.###'}" Width="Auto" />
                   <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="110" />
                   <DataGridTemplateColumn Header="" Width="36">
                     <DataGridTemplateColumn.CellTemplate>
@@ -319,9 +344,9 @@
               <DataGrid Grid.Row="3" ItemsSource="{Binding SelectedCheck.Items}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                  <DataGridTextColumn Header="Sổ" Binding="{Binding SystemQty}" Width="Auto" />
-                  <DataGridTextColumn Header="Thực" Binding="{Binding ActualQty}" Width="Auto" />
-                  <DataGridTextColumn Header="Lệch" Binding="{Binding DiffQty}" Width="Auto" />
+                  <DataGridTextColumn Header="Sổ" Binding="{Binding SystemQty, StringFormat='0.###'}" Width="Auto" />
+                  <DataGridTextColumn Header="Thực" Binding="{Binding ActualQty, StringFormat='0.###'}" Width="Auto" />
+                  <DataGridTextColumn Header="Lệch" Binding="{Binding DiffQty, StringFormat='0.###'}" Width="Auto" />
                   <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="130" />
                 </DataGrid.Columns>
               </DataGrid>
@@ -346,9 +371,19 @@
                       </DataTemplate>
                     </ComboBox.ItemTemplate>
                   </ComboBox>
-                  <TextBox Grid.Column="1" Text="{Binding IssueSupplierName}" Watermark="Nhà cung cấp (nếu trả NCC)..." />
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding Suppliers}" SelectedItem="{Binding IssueSelectedSupplier}"
+                            PlaceholderText="Chọn NCC (nếu trả NCC)..." HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Name}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
                 </Grid>
-                <TextBox Text="{Binding IssueNote}" Watermark="Ghi chú chung phiếu xuất kho..." />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <TextBox Grid.Column="0" Text="{Binding IssueSupplierName}" Watermark="Hoặc nhập tên NCC..." />
+                  <TextBox Grid.Column="1" Text="{Binding IssueNote}" Watermark="Ghi chú chung phiếu xuất kho..." />
+                </Grid>
               </StackPanel>
 
               <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
@@ -375,7 +410,7 @@
               <DataGrid Grid.Row="2" ItemsSource="{Binding DraftIssueLines}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                  <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="Auto" MinWidth="44" />
+                  <DataGridTextColumn Header="SL" Binding="{Binding Quantity, StringFormat='0.###'}" Width="Auto" MinWidth="44" />
                   <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="110" />
                   <DataGridTextColumn Header="Giá trị xuất" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" MinWidth="92" />
                   <DataGridTemplateColumn Header="" Width="36">
@@ -426,7 +461,7 @@
               <DataGrid Grid.Row="3" ItemsSource="{Binding SelectedIssue.Items}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                  <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="Auto" />
+                  <DataGridTextColumn Header="SL" Binding="{Binding Quantity, StringFormat='0.###'}" Width="Auto" />
                   <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="125" />
                   <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" />
                 </DataGrid.Columns>
@@ -434,6 +469,38 @@
             </Grid>
           </Border>
         </Grid>
+      </TabItem>
+      <!-- TAB 5: FEFO EXPIRING BATCHES -->
+      <TabItem Header="5. Lô cận date (FEFO)">
+        <Border Classes="card" Margin="0,12,0,0">
+          <Grid RowDefinitions="Auto,*">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Cảnh báo Lô hàng sắp hết hạn / hết hạn (FEFO)" FontSize="15.5" FontWeight="Bold" Foreground="#B45309" />
+                <TextBlock Text="{Binding ExpiringCount, StringFormat='Tổng cộng {0} lô cần ưu tiên xuất/bán hoặc lập phiếu hủy (BM05)'}"
+                           FontSize="12" Foreground="#64748B" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Text="Ngưỡng ngày:" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12.5" />
+                <TextBox Width="68" Text="{Binding ExpiringWithinDays}" />
+                <Button Classes="primary" Content="Làm mới FEFO" Padding="12,7"
+                        Command="{Binding RefreshExpiringBatchesCommand}" />
+              </StackPanel>
+            </Grid>
+            <DataGrid Grid.Row="1" ItemsSource="{Binding ExpiringBatches}" AutoGenerateColumns="False" IsReadOnly="True">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="Auto" />
+                <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
+                <DataGridTextColumn Header="Mã lô" Binding="{Binding BatchCode}" Width="Auto" />
+                <DataGridTextColumn Header="Hạn sử dụng" Binding="{Binding ExpiryDate, StringFormat='yyyy-MM-dd'}" Width="Auto" />
+                <DataGridTextColumn Header="Tồn lô" Binding="{Binding RemainingQty, StringFormat='0.###'}" Width="Auto" />
+                <DataGridTextColumn Header="ĐVT" Binding="{Binding Unit}" Width="Auto" />
+                <DataGridTextColumn Header="Còn (ngày)" Binding="{Binding DaysUntilExpiry}" Width="Auto" />
+                <DataGridTextColumn Header="Giá vốn" Binding="{Binding UnitCost, Converter={StaticResource VndConv}}" Width="Auto" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Grid>
+        </Border>
       </TabItem>
     </TabControl>
   </Grid>

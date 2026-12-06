@@ -38,7 +38,7 @@ public sealed class ReportService : IReportService
 
         await using var db = await _dbFactory.CreateDbContextAsync().ConfigureAwait(false);
 
-        // Today KPIs (always today in Vietnam time, independent of date range filter)
+        // Today KPIs (net of today's partial returns)
         var todayOrders = await db.Orders.AsNoTracking()
             .Where(o => o.Status == OrderStatus.COMPLETED &&
                         string.Compare(o.CreatedAt, todayStart) >= 0 &&
@@ -56,13 +56,34 @@ public sealed class ReportService : IReportService
             .ToListAsync()
             .ConfigureAwait(false);
 
-        var todayRevenue = todayOrders.Sum();
-        var todayCogs = todayCogsItems.Sum(i => i.Quantity * i.UnitCost);
+        var todayReturns = await db.OrderReturns.AsNoTracking()
+            .Where(r => string.Compare(r.CreatedAt, todayStart) >= 0 &&
+                        string.Compare(r.CreatedAt, todayEnd) <= 0)
+            .Select(r => r.RefundAmount)
+            .ToListAsync()
+            .ConfigureAwait(false);
+
+        var todayReturnCogsItems = await db.OrderReturnItems.AsNoTracking()
+            .Where(ri => ri.OrderReturn != null &&
+                         ri.OrderItem != null &&
+                         string.Compare(ri.OrderReturn.CreatedAt, todayStart) >= 0 &&
+                         string.Compare(ri.OrderReturn.CreatedAt, todayEnd) <= 0)
+            .Select(ri => new { ri.ReturnQty, ri.OrderItem!.UnitCost })
+            .ToListAsync()
+            .ConfigureAwait(false);
+
+        var todayRefunds = todayReturns.Sum();
+        var todayRevenue = Math.Max(0m, todayOrders.Sum() - todayRefunds);
+        var todayCogs = Math.Max(0m,
+            Math.Round(todayCogsItems.Sum(i => i.Quantity * i.UnitCost) -
+                       todayReturnCogsItems.Sum(ri => ri.ReturnQty * ri.UnitCost), 0, MidpointRounding.AwayFromZero));
+
         var todaySummary = new PeriodSummaryDto(
             OrdersCount: todayOrders.Count,
             Revenue: todayRevenue,
             Cogs: todayCogs,
-            GrossProfit: todayRevenue - todayCogs);
+            GrossProfit: todayRevenue - todayCogs,
+            Refunds: todayRefunds);
 
         // Period-filtered completed orders
         var periodOrdersQuery = db.Orders.AsNoTracking()
@@ -82,7 +103,6 @@ public sealed class ReportService : IReportService
             .ToListAsync()
             .ConfigureAwait(false);
 
-        // Join OrderItems directly with Orders in EF Core LINQ (no Contains(...) SQLite parameter limits)
         var periodItemsQuery = db.OrderItems.AsNoTracking()
             .Include(i => i.Product)
             .Where(i => i.Order != null && i.Order.Status == OrderStatus.COMPLETED);
@@ -100,22 +120,47 @@ public sealed class ReportService : IReportService
             .ToListAsync()
             .ConfigureAwait(false);
 
-        var totalRevenue = periodOrders.Sum(o => o.TotalAmount);
-        var totalCogs = periodOrderItems.Sum(i => i.Quantity * i.UnitCost);
-        var grossProfit = totalRevenue - totalCogs;
-        var grossMarginPercent = totalRevenue > 0
-            ? Math.Round(grossProfit * 100m / totalRevenue, 2, MidpointRounding.AwayFromZero)
+        var periodReturnsQuery = db.OrderReturns.AsNoTracking().AsQueryable();
+        var periodReturnItemsQuery = db.OrderReturnItems.AsNoTracking()
+            .Where(ri => ri.OrderReturn != null && ri.OrderItem != null);
+
+        if (fromStr is not null)
+        {
+            periodReturnsQuery = periodReturnsQuery.Where(r => string.Compare(r.CreatedAt, fromStr) >= 0);
+            periodReturnItemsQuery = periodReturnItemsQuery.Where(ri => string.Compare(ri.OrderReturn!.CreatedAt, fromStr) >= 0);
+        }
+        if (toStr is not null)
+        {
+            periodReturnsQuery = periodReturnsQuery.Where(r => string.Compare(r.CreatedAt, toStr) <= 0);
+            periodReturnItemsQuery = periodReturnItemsQuery.Where(ri => string.Compare(ri.OrderReturn!.CreatedAt, toStr) <= 0);
+        }
+
+        var periodRefunds = (await periodReturnsQuery.Select(r => r.RefundAmount).ToListAsync().ConfigureAwait(false)).Sum();
+        var periodReturnItems = await periodReturnItemsQuery
+            .Select(ri => new { ri.ProductId, ri.ReturnQty, ri.LineRefund, ri.OrderItem!.UnitCost })
+            .ToListAsync()
+            .ConfigureAwait(false);
+
+        var grossRevenue = periodOrders.Sum(o => o.TotalAmount);
+        var netRevenue = Math.Max(0m, grossRevenue - periodRefunds);
+        var grossCogs = Math.Round(periodOrderItems.Sum(i => i.Quantity * i.UnitCost), 0, MidpointRounding.AwayFromZero);
+        var returnedCogs = Math.Round(periodReturnItems.Sum(ri => ri.ReturnQty * ri.UnitCost), 0, MidpointRounding.AwayFromZero);
+        var netCogs = Math.Max(0m, grossCogs - returnedCogs);
+        var grossProfit = netRevenue - netCogs;
+        var grossMarginPercent = netRevenue > 0m
+            ? Math.Round(grossProfit * 100m / netRevenue, 2, MidpointRounding.AwayFromZero)
             : 0m;
 
         var overallSummary = new OverallSummaryDto(
             OrdersCount: periodOrders.Count,
-            Revenue: totalRevenue,
+            Revenue: netRevenue,
             AvgOrderValue: periodOrders.Count > 0
-                ? Math.Round(totalRevenue / periodOrders.Count, 0, MidpointRounding.AwayFromZero)
+                ? Math.Round(netRevenue / periodOrders.Count, 0, MidpointRounding.AwayFromZero)
                 : 0m,
-            Cogs: totalCogs,
+            Cogs: netCogs,
             GrossProfit: grossProfit,
-            GrossMarginPercent: grossMarginPercent);
+            GrossMarginPercent: grossMarginPercent,
+            Refunds: periodRefunds);
 
         var paymentBreakdown = periodOrders
             .GroupBy(o => o.PaymentMethod)
@@ -125,19 +170,27 @@ public sealed class ReportService : IReportService
                 g.Sum(x => x.TotalAmount)))
             .ToList();
 
+        var returnedByProduct = periodReturnItems
+            .GroupBy(ri => ri.ProductId)
+            .ToDictionary(g => g.Key, g => (Qty: g.Sum(x => x.ReturnQty), Refund: g.Sum(x => x.LineRefund)));
+
         var topProducts = periodOrderItems
             .GroupBy(i => i.ProductId)
             .Select(g =>
             {
                 var first = g.First();
+                var ret = returnedByProduct.GetValueOrDefault(g.Key, (Qty: 0m, Refund: 0m));
+                var netQty = Math.Max(0m, InventoryBatchHelper.RoundQty(g.Sum(x => x.Quantity) - ret.Qty));
+                var netProdRev = Math.Max(0m, g.Sum(x => x.LineTotal) - ret.Refund);
                 return new TopProductDto(
                     ProductId: g.Key,
                     ProductName: first.ProductName,
                     Sku: first.Product?.Sku ?? string.Empty,
                     Unit: first.Product?.Unit ?? string.Empty,
-                    TotalQty: g.Sum(x => x.Quantity),
-                    TotalRevenue: g.Sum(x => x.LineTotal));
+                    TotalQty: netQty,
+                    TotalRevenue: netProdRev);
             })
+            .Where(x => x.TotalQty > 0m)
             .OrderByDescending(x => x.TotalQty)
             .ThenByDescending(x => x.TotalRevenue)
             .Take(5)

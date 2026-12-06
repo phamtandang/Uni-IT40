@@ -19,7 +19,7 @@ public static class DocumentExportHelper
         var stt = 1;
         foreach (var item in po.Items)
         {
-            rows.AppendLine($"<tr><td class='c'>{stt++}</td><td>{E(item.Sku)}</td><td>{E(item.ProductName)}</td><td class='c'>{E(item.Unit)}</td><td class='r'>{item.OrderedQty:N0}</td><td class='r'>{FmtVnd(item.EstimatedUnitCost)}</td><td class='r b'>{FmtVnd(item.LineTotal)}</td></tr>");
+            rows.AppendLine($"<tr><td class='c'>{stt++}</td><td>{E(item.Sku)}</td><td>{E(item.ProductName)}</td><td class='c'>{E(item.Unit)}</td><td class='r'>{FmtQty(item.OrderedQty)}</td><td class='r'>{FmtVnd(item.EstimatedUnitCost)}</td><td class='r b'>{FmtVnd(item.LineTotal)}</td></tr>");
         }
 
         var meta = $"""
@@ -70,7 +70,7 @@ public static class DocumentExportHelper
                 Csv(item.Sku),
                 Csv(item.ProductName),
                 Csv(item.Unit),
-                item.OrderedQty.ToString(CultureInfo.InvariantCulture),
+                item.OrderedQty.ToString("0.###", CultureInfo.InvariantCulture),
                 ((long)Math.Round(item.EstimatedUnitCost)).ToString(CultureInfo.InvariantCulture),
                 ((long)Math.Round(item.LineTotal)).ToString(CultureInfo.InvariantCulture)));
         }
@@ -85,7 +85,9 @@ public static class DocumentExportHelper
         var stt = 1;
         foreach (var item in receipt.Items)
         {
-            rows.AppendLine($"<tr><td class='c'>{stt++}</td><td>{E(item.Sku)}</td><td>{E(item.ProductName)}</td><td class='c'>{E(item.Unit)}</td><td class='r'>{item.Quantity:N0}</td><td class='r'>{FmtVnd(item.UnitCost)}</td><td class='r b'>{FmtVnd(item.LineTotal)}</td></tr>");
+            var batchInfo = string.IsNullOrWhiteSpace(item.BatchCode) ? "—" : item.BatchCode;
+            var hsdInfo = item.ExpiryDate.HasValue ? item.ExpiryDate.Value.ToString("yyyy-MM-dd") : "—";
+            rows.AppendLine($"<tr><td class='c'>{stt++}</td><td>{E(item.Sku)}</td><td>{E(item.ProductName)}</td><td class='c'>{E(item.Unit)}</td><td class='c'>{E(batchInfo)}<br/><small>{E(hsdInfo)}</small></td><td class='r'>{FmtQty(item.Quantity)}</td><td class='r'>{FmtVnd(item.UnitCost)}</td><td class='r b'>{FmtVnd(item.LineTotal)}</td></tr>");
         }
 
         var meta = $"""
@@ -100,13 +102,13 @@ public static class DocumentExportHelper
         var table = $"""
             <table>
               <thead>
-                <tr><th>STT</th><th>Mã SKU</th><th>Tên hàng hóa</th><th>ĐVT</th><th>SL thực nhập</th><th>Đơn giá nhập</th><th>Thành tiền</th></tr>
+                <tr><th>STT</th><th>Mã SKU</th><th>Tên hàng hóa</th><th>ĐVT</th><th>Số lô / HSD</th><th>SL thực nhập</th><th>Đơn giá nhập</th><th>Thành tiền</th></tr>
               </thead>
               <tbody>
                 {rows}
               </tbody>
               <tfoot>
-                <tr><td colspan='6' class='r b'>TỔNG GIÁ TRỊ NHẬP KHO</td><td class='r b'>{FmtVnd(receipt.TotalCost)}</td></tr>
+                <tr><td colspan='7' class='r b'>TỔNG GIÁ TRỊ NHẬP KHO</td><td class='r b'>{FmtVnd(receipt.TotalCost)}</td></tr>
               </tfoot>
             </table>
             """;
@@ -123,7 +125,7 @@ public static class DocumentExportHelper
     public static string ExportStockReceiptCsv(StockReceiptDto receipt)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("ReceiptCode,PurchaseOrderCode,SupplierName,CreatedAt,Sku,ProductName,Unit,Quantity,UnitCost,LineTotal");
+        sb.AppendLine("ReceiptCode,PurchaseOrderCode,SupplierName,CreatedAt,Sku,ProductName,Unit,BatchCode,ExpiryDate,Quantity,UnitCost,LineTotal");
         foreach (var item in receipt.Items)
         {
             sb.AppendLine(string.Join(",",
@@ -134,7 +136,9 @@ public static class DocumentExportHelper
                 Csv(item.Sku),
                 Csv(item.ProductName),
                 Csv(item.Unit),
-                item.Quantity.ToString(CultureInfo.InvariantCulture),
+                Csv(item.BatchCode ?? ""),
+                Csv(item.ExpiryDate?.ToString("yyyy-MM-dd") ?? ""),
+                item.Quantity.ToString("0.###", CultureInfo.InvariantCulture),
                 ((long)Math.Round(item.UnitCost)).ToString(CultureInfo.InvariantCulture),
                 ((long)Math.Round(item.LineTotal)).ToString(CultureInfo.InvariantCulture)));
         }
@@ -149,8 +153,8 @@ public static class DocumentExportHelper
         var stt = 1;
         foreach (var item in check.Items)
         {
-            var diffText = item.DiffQty > 0 ? $"+{item.DiffQty}" : item.DiffQty.ToString(CultureInfo.InvariantCulture);
-            rows.AppendLine($"<tr><td class='c'>{stt++}</td><td>{E(item.Sku)}</td><td>{E(item.ProductName)}</td><td class='c'>{E(item.Unit)}</td><td class='r'>{item.SystemQty:N0}</td><td class='r'>{item.ActualQty:N0}</td><td class='r b'>{E(diffText)}</td><td>{E(string.IsNullOrWhiteSpace(item.Reason) ? "—" : item.Reason)}</td></tr>");
+            var diffText = item.DiffQty > 0 ? $"+{FmtQty(item.DiffQty)}" : FmtQty(item.DiffQty);
+            rows.AppendLine($"<tr><td class='c'>{stt++}</td><td>{E(item.Sku)}</td><td>{E(item.ProductName)}</td><td class='c'>{E(item.Unit)}</td><td class='r'>{FmtQty(item.SystemQty)}</td><td class='r'>{FmtQty(item.ActualQty)}</td><td class='r b'>{E(diffText)}</td><td>{E(string.IsNullOrWhiteSpace(item.Reason) ? "—" : item.Reason)}</td></tr>");
         }
 
         var meta = $"""
@@ -194,9 +198,9 @@ public static class DocumentExportHelper
                 Csv(item.Sku),
                 Csv(item.ProductName),
                 Csv(item.Unit),
-                item.SystemQty.ToString(CultureInfo.InvariantCulture),
-                item.ActualQty.ToString(CultureInfo.InvariantCulture),
-                item.DiffQty.ToString(CultureInfo.InvariantCulture),
+                item.SystemQty.ToString("0.###", CultureInfo.InvariantCulture),
+                item.ActualQty.ToString("0.###", CultureInfo.InvariantCulture),
+                item.DiffQty.ToString("0.###", CultureInfo.InvariantCulture),
                 Csv(item.Reason)));
         }
         return sb.ToString();
@@ -210,7 +214,7 @@ public static class DocumentExportHelper
         var stt = 1;
         foreach (var item in issue.Items)
         {
-            rows.AppendLine($"<tr><td class='c'>{stt++}</td><td>{E(item.Sku)}</td><td>{E(item.ProductName)}</td><td class='c'>{E(item.Unit)}</td><td class='r'>{item.Quantity:N0}</td><td class='r'>{FmtVnd(item.UnitCost)}</td><td class='r b'>{FmtVnd(item.LineTotal)}</td><td>{E(string.IsNullOrWhiteSpace(item.Reason) ? "—" : item.Reason)}</td></tr>");
+            rows.AppendLine($"<tr><td class='c'>{stt++}</td><td>{E(item.Sku)}</td><td>{E(item.ProductName)}</td><td class='c'>{E(item.Unit)}</td><td class='r'>{FmtQty(item.Quantity)}</td><td class='r'>{FmtVnd(item.UnitCost)}</td><td class='r b'>{FmtVnd(item.LineTotal)}</td><td>{E(string.IsNullOrWhiteSpace(item.Reason) ? "—" : item.Reason)}</td></tr>");
         }
 
         var meta = $"""
@@ -259,12 +263,158 @@ public static class DocumentExportHelper
                 Csv(item.Sku),
                 Csv(item.ProductName),
                 Csv(item.Unit),
-                item.Quantity.ToString(CultureInfo.InvariantCulture),
+                item.Quantity.ToString("0.###", CultureInfo.InvariantCulture),
                 ((long)Math.Round(item.UnitCost)).ToString(CultureInfo.InvariantCulture),
                 ((long)Math.Round(item.LineTotal)).ToString(CultureInfo.InvariantCulture),
                 Csv(item.Reason ?? "")));
         }
         return sb.ToString();
+    }
+
+    // --- MẪU S1-HKD: SỔ CHI TIẾT DOANH THU BÁN HÀNG HÓA, DỊCH VỤ (THÔNG TƯ 88/2021/TT-BTC) ---
+    public static string ExportHkdRevenueBookHtml(
+        IReadOnlyList<OrderDto> orders,
+        IReadOnlyList<OrderReturnDto> returns,
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
+        StoreInfo? store = null)
+    {
+        var info = store ?? StoreConfig.Default;
+        var entries = BuildS1HkdEntries(orders, returns);
+        var rows = new StringBuilder();
+        var stt = 1;
+        decimal sumGross = 0m;
+        decimal sumDeduction = 0m;
+        decimal sumNet = 0m;
+
+        foreach (var e in entries)
+        {
+            sumGross += e.GrossRevenue;
+            sumDeduction += e.Deduction;
+            sumNet += e.NetRevenue;
+            rows.AppendLine($"<tr><td class='c'>{stt++}</td><td class='c'>{E(e.RecordDate)}</td><td class='c'>{E(e.VoucherCode)}</td><td>{E(e.Description)}</td><td class='r'>{FmtVnd(e.GrossRevenue)}</td><td class='r'>{FmtVnd(e.Deduction)}</td><td class='r b'>{FmtVnd(e.NetRevenue)}</td><td>{E(e.Note)}</td></tr>");
+        }
+
+        var periodText = (fromDate, toDate) switch
+        {
+            (null, null) => "Toàn kỳ hoạt động",
+            (DateTime f, null) => $"Từ ngày {f:dd/MM/yyyy}",
+            (null, DateTime t) => $"Đến ngày {t:dd/MM/yyyy}",
+            (DateTime f, DateTime t) => $"Từ ngày {f:dd/MM/yyyy} đến ngày {t:dd/MM/yyyy}"
+        };
+
+        var meta = $"""
+            <div><strong>Mẫu biểu:</strong> Mẫu số S1-HKD (Ban hành kèm theo Thông tư số 88/2021/TT-BTC ngày 11/10/2021)</div>
+            <div><strong>Kỳ ghi sổ:</strong> {E(periodText)}</div>
+            <div><strong>Ngành nghề:</strong> Phân phối, cung cấp hàng hóa bán lẻ (thuế GTGT 1% · thuế TNCN 0,5% trực tiếp trên doanh thu)</div>
+            <div><strong>Ngày xuất sổ:</strong> {E(VietnamClock.NowTimestamp)}</div>
+            """;
+
+        var table = $"""
+            <table>
+              <thead>
+                <tr>
+                  <th>STT</th>
+                  <th>Ngày ghi sổ</th>
+                  <th>Số hiệu CT</th>
+                  <th>Diễn giải nghiệp vụ</th>
+                  <th>Doanh thu bán hàng</th>
+                  <th>Giảm trừ / Trả lại</th>
+                  <th>Doanh thu thuần</th>
+                  <th>Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colspan='4' class='r b'>CỘNG PHÁT SINH TRONG KỲ</td>
+                  <td class='r b'>{FmtVnd(sumGross)}</td>
+                  <td class='r b'>{FmtVnd(sumDeduction)}</td>
+                  <td class='r b'>{FmtVnd(sumNet)}</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+            """;
+
+        return BuildHtmlShell(
+            info,
+            "SỔ CHI TIẾT DOANH THU BÁN HÀNG HÓA, DỊCH VỤ (MẪU S1-HKD — TT 88/2021/TT-BTC)",
+            $"S1-HKD-{VietnamClock.TodayCodePart}",
+            meta,
+            table,
+            ("Người lập sổ", "Kế toán / Thu ngân đối chiếu", "Người đại diện Hộ kinh doanh"));
+    }
+
+    public static string ExportHkdRevenueBookCsv(
+        IReadOnlyList<OrderDto> orders,
+        IReadOnlyList<OrderReturnDto> returns)
+    {
+        var entries = BuildS1HkdEntries(orders, returns);
+        var sb = new StringBuilder();
+        sb.AppendLine("RecordDate,VoucherCode,Description,GrossRevenue,Deduction,NetRevenue,Note");
+        foreach (var e in entries)
+        {
+            sb.AppendLine(string.Join(",",
+                Csv(e.RecordDate),
+                Csv(e.VoucherCode),
+                Csv(e.Description),
+                ((long)Math.Round(e.GrossRevenue)).ToString(CultureInfo.InvariantCulture),
+                ((long)Math.Round(e.Deduction)).ToString(CultureInfo.InvariantCulture),
+                ((long)Math.Round(e.NetRevenue)).ToString(CultureInfo.InvariantCulture),
+                Csv(e.Note)));
+        }
+        return sb.ToString();
+    }
+
+    private sealed record S1HkdEntry(
+        string SortKey,
+        string RecordDate,
+        string VoucherCode,
+        string Description,
+        decimal GrossRevenue,
+        decimal Deduction,
+        decimal NetRevenue,
+        string Note);
+
+    private static List<S1HkdEntry> BuildS1HkdEntries(
+        IReadOnlyList<OrderDto> orders,
+        IReadOnlyList<OrderReturnDto> returns)
+    {
+        var entries = new List<S1HkdEntry>();
+
+        foreach (var o in orders.Where(x => x.Status == OrderStatus.COMPLETED))
+        {
+            var dateOnly = o.CreatedAt.Length >= 10 ? o.CreatedAt[..10] : o.CreatedAt;
+            var totalDisc = o.DiscountAmount + o.PointsDiscountAmount;
+            entries.Add(new S1HkdEntry(
+                SortKey: o.CreatedAt,
+                RecordDate: dateOnly,
+                VoucherCode: o.OrderCode,
+                Description: $"Bán lẻ hàng hóa ({o.PaymentMethod}) — {o.CashierName}",
+                GrossRevenue: o.Subtotal,
+                Deduction: totalDisc,
+                NetRevenue: o.TotalAmount,
+                Note: string.IsNullOrWhiteSpace(o.Note) ? "BM01" : o.Note));
+        }
+
+        foreach (var r in returns)
+        {
+            var dateOnly = r.CreatedAt.Length >= 10 ? r.CreatedAt[..10] : r.CreatedAt;
+            entries.Add(new S1HkdEntry(
+                SortKey: r.CreatedAt,
+                RecordDate: dateOnly,
+                VoucherCode: r.ReturnCode,
+                Description: $"Khách trả hàng một phần đơn {r.OrderCode} ({r.RefundMethod})",
+                GrossRevenue: 0m,
+                Deduction: r.RefundAmount,
+                NetRevenue: -r.RefundAmount,
+                Note: string.IsNullOrWhiteSpace(r.Reason) ? "Trả hàng" : r.Reason));
+        }
+
+        return entries.OrderBy(e => e.SortKey, StringComparer.Ordinal).ToList();
     }
 
     private static string BuildHtmlShell(
@@ -281,11 +431,11 @@ public static class DocumentExportHelper
           <meta charset="utf-8" />
           <title>{{E(docTitle)}} — {{E(docCode)}}</title>
           <style>
-            body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 24px auto; max-width: 860px; font-size: 13px; }
+            body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; margin: 24px auto; max-width: 920px; font-size: 13px; }
             .store-hdr { border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-start; }
             .store-name { font-size: 16px; font-weight: 700; text-transform: uppercase; }
             .store-sub { font-size: 12px; color: #475569; margin-top: 2px; }
-            .doc-title { text-align: center; font-size: 18px; font-weight: 700; margin: 14px 0 4px; color: #0f172a; }
+            .doc-title { text-align: center; font-size: 17px; font-weight: 700; margin: 14px 0 4px; color: #0f172a; }
             .doc-sub { text-align: center; font-size: 12px; color: #475569; margin-bottom: 14px; }
             .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; }
             table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
@@ -315,7 +465,7 @@ public static class DocumentExportHelper
             </div>
           </div>
           <div class="doc-title">{{E(docTitle)}}</div>
-          <div class="doc-sub">Chứng từ kho điện tử — Đơn vị: {{E(store.Name)}} ({{E(store.BusinessType)}})</div>
+          <div class="doc-sub">Chứng từ điện tử — Đơn vị: {{E(store.Name)}} ({{E(store.BusinessType)}})</div>
           <div class="meta">{{metaGridHtml}}</div>
           {{tableHtml}}
           <div class="sigs">
@@ -328,6 +478,9 @@ public static class DocumentExportHelper
         """;
 
     private static string E(string value) => WebUtility.HtmlEncode(value);
+
+    private static string FmtQty(decimal qty) =>
+        qty.ToString("0.###", ViCulture);
 
     private static string FmtVnd(decimal amount) =>
         $"{string.Format(ViCulture, "{0:N0}", Math.Round(amount, 0, MidpointRounding.AwayFromZero))} đ";

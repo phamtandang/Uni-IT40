@@ -9,6 +9,9 @@ using MiniMartPOS.Core.Data;
 using MiniMartPOS.Core.DTOs;
 using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
+using MiniMartPOS.Presentation.Abstractions;
+using MiniMartPOS.Presentation.ViewModels;
+using MiniMartPOS.Wpf.Services;
 using MiniMartPOS.Wpf.ViewModels;
 using MiniMartPOS.Wpf.Windows;
 
@@ -44,6 +47,11 @@ public partial class App : Application
         services.AddTransient<IReportService, ReportService>();
         services.AddTransient<IStoreSettingsService, StoreSettingsService>();
         services.AddTransient<IDatabaseBackupService, DatabaseBackupService>();
+        services.AddTransient<ICashShiftService, CashShiftService>();
+        services.AddTransient<ISupplierService, SupplierService>();
+        services.AddTransient<IAuditLogService, AuditLogService>();
+
+        services.AddSingleton<IPlatformConfirmationService, WpfConfirmationService>();
 
         services.AddTransient<LoginViewModel>();
         services.AddTransient<ChangePasswordViewModel>();
@@ -53,6 +61,8 @@ public partial class App : Application
         services.AddTransient<ProductsViewModel>();
         services.AddTransient<CustomersViewModel>();
         services.AddTransient<InventoryViewModel>();
+        services.AddTransient<ShiftsViewModel>();
+        services.AddTransient<SuppliersAuditViewModel>();
         services.AddTransient<DashboardViewModel>();
         services.AddTransient<UsersViewModel>();
 

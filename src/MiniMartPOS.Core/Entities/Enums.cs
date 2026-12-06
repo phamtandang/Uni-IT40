@@ -68,3 +68,17 @@ public enum PurchaseOrderStatus
     RECEIVED,
     CANCELLED
 }
+
+public enum ShiftStatus
+{
+    OPEN,
+    CLOSED
+}
+
+public enum PointTransactionType
+{
+    EARN,
+    REDEEM,
+    REFUND_EARN,
+    REFUND_REDEEM
+}

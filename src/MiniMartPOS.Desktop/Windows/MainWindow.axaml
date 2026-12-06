@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
+        xmlns:vm="clr-namespace:MiniMartPOS.Presentation.ViewModels;assembly=MiniMartPOS.Presentation"
         xmlns:views="clr-namespace:MiniMartPOS.Desktop.Views"
         x:Class="MiniMartPOS.Desktop.Windows.MainWindow"
         x:DataType="vm:MainViewModel"
@@ -24,6 +24,12 @@
     </DataTemplate>
     <DataTemplate DataType="vm:InventoryViewModel">
       <views:InventoryView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:ShiftsViewModel">
+      <views:ShiftsView />
+    </DataTemplate>
+    <DataTemplate DataType="vm:SuppliersAuditViewModel">
+      <views:SuppliersAuditView />
     </DataTemplate>
     <DataTemplate DataType="vm:DashboardViewModel">
       <views:DashboardView />
@@ -79,6 +85,18 @@
                   IsVisible="{Binding CanAccessInventory}"
                   Command="{Binding NavigateCommand}"
                   CommandParameter="{x:Static vm:NavSection.Inventory}" />
+          <Button Classes="nav"
+                  Classes.active="{Binding IsShiftsActive}"
+                  Content="Ca làm việc &amp; Két tiền"
+                  IsVisible="{Binding CanAccessShifts}"
+                  Command="{Binding NavigateCommand}"
+                  CommandParameter="{x:Static vm:NavSection.Shifts}" />
+          <Button Classes="nav"
+                  Classes.active="{Binding IsSuppliersAuditActive}"
+                  Content="NCC &amp; Nhật ký Kiểm toán"
+                  IsVisible="{Binding CanAccessSuppliersAudit}"
+                  Command="{Binding NavigateCommand}"
+                  CommandParameter="{x:Static vm:NavSection.SuppliersAudit}" />
           <Button Classes="nav"
                   Classes.active="{Binding IsUsersActive}"
                   Content="Nhân sự &amp; Quyền RACI"

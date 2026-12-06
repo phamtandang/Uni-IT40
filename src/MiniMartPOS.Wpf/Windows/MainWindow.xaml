@@ -1,7 +1,7 @@
 <Window x:Class="MiniMartPOS.Wpf.Windows.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="clr-namespace:MiniMartPOS.Wpf.ViewModels"
+        xmlns:vm="clr-namespace:MiniMartPOS.Presentation.ViewModels;assembly=MiniMartPOS.Presentation"
         Title="MiniMartPOS — 2K-MiniShop and Food (HKD · Đà Nẵng)"
         Width="1360" Height="840"
         MinWidth="1060" MinHeight="680"
@@ -89,6 +89,20 @@
                             Visibility="{Binding CanAccessInventory, Converter={StaticResource BoolToVisibilityConverter}}"
                             Command="{Binding NavigateCommand}"
                             CommandParameter="{x:Static vm:NavSection.Inventory}" />
+
+                    <Button Content="Ca làm việc &amp; Két tiền"
+                            Style="{StaticResource NavMenuButton}"
+                            Background="{Binding ActiveSection, Converter={StaticResource NavActiveBrushConverter}, ConverterParameter=Shifts}"
+                            Visibility="{Binding CanAccessShifts, Converter={StaticResource BoolToVisibilityConverter}}"
+                            Command="{Binding NavigateCommand}"
+                            CommandParameter="{x:Static vm:NavSection.Shifts}" />
+
+                    <Button Content="NCC &amp; Nhật ký Kiểm toán"
+                            Style="{StaticResource NavMenuButton}"
+                            Background="{Binding ActiveSection, Converter={StaticResource NavActiveBrushConverter}, ConverterParameter=SuppliersAudit}"
+                            Visibility="{Binding CanAccessSuppliersAudit, Converter={StaticResource BoolToVisibilityConverter}}"
+                            Command="{Binding NavigateCommand}"
+                            CommandParameter="{x:Static vm:NavSection.SuppliersAudit}" />
 
                     <Button Content="Nhân viên &amp; Phân quyền"
                             Style="{StaticResource NavMenuButton}"

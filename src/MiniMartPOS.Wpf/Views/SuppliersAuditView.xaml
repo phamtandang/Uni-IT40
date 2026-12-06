@@ -1,0 +1,140 @@
+<UserControl x:Class="MiniMartPOS.Wpf.Views.SuppliersAuditView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel LastChildFill="True">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,6"
+                    Visibility="{Binding ErrorMessage, Converter={StaticResource NullToVisibilityConverter}}">
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" TextWrapping="Wrap" FontSize="12" />
+            </Border>
+            <Border Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,6"
+                    Visibility="{Binding StatusMessage, Converter={StaticResource NullToVisibilityConverter}}">
+                <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" TextWrapping="Wrap" FontSize="12" />
+            </Border>
+        </StackPanel>
+
+        <TabControl Background="Transparent" BorderThickness="0" SelectedIndex="{Binding SelectedTabIndex}">
+            <!-- TAB 1: NHÀ CUNG CẤP -->
+            <TabItem Header="1. Danh mục Nhà cung cấp (NCC)" Padding="14,8" FontWeight="SemiBold"
+                     Visibility="{Binding CanReadSuppliers, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="7*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="4.5*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0" Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding SupplierSearchText, UpdateSourceTrigger=PropertyChanged}" Tag="Tìm mã, tên, SĐT nhà cung cấp...">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Return" Command="{Binding LoadSuppliersCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                                <Button Grid.Column="2" Content="Tìm kiếm" Style="{StaticResource PrimaryButton}" Command="{Binding LoadSuppliersCommand}" />
+                            </Grid>
+                            <DataGrid Grid.Row="1" Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding Suppliers}" SelectedItem="{Binding SelectedSupplier}">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Mã NCC" Binding="{Binding Code}" Width="85" />
+                                    <DataGridTextColumn Header="Tên nhà cung cấp" Binding="{Binding Name}" Width="*" />
+                                    <DataGridTextColumn Header="Điện thoại" Binding="{Binding Phone}" Width="110" />
+                                    <DataGridTextColumn Header="MST" Binding="{Binding TaxCode}" Width="105" />
+                                    <DataGridCheckBoxColumn Header="Hợp tác" Binding="{Binding IsActive, Mode=OneWay}" Width="65" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Column="2" Style="{StaticResource CardBorder}" Padding="16">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,10">
+                                    <TextBlock Text="{Binding SupplierFormHeading}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+                                    <Button Content="+ Tạo mới" Style="{StaticResource SecondaryButton}" Padding="8,4" HorizontalAlignment="Right"
+                                            IsEnabled="{Binding CanEditSuppliers}" Command="{Binding ResetSupplierFormCommand}" />
+                                </DockPanel>
+
+                                <StackPanel IsEnabled="{Binding CanEditSuppliers}">
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel><TextBlock Text="Mã NCC *" FontWeight="SemiBold" Margin="0,0,0,3" /><TextBox Style="{StaticResource ModernTextBox}" Text="{Binding SupCode, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                        <StackPanel Grid.Column="2"><TextBlock Text="Số điện thoại" FontWeight="SemiBold" Margin="0,0,0,3" /><TextBox Style="{StaticResource ModernTextBox}" Text="{Binding SupPhone, UpdateSourceTrigger=PropertyChanged}" /></StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="Tên nhà cung cấp *" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding SupName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                                    <TextBlock Text="Địa chỉ" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding SupAddress, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                                    <TextBlock Text="Mã số thuế (MST)" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding SupTaxCode, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+                                    <TextBlock Text="Ghi chú" FontWeight="SemiBold" Margin="0,0,0,3" />
+                                    <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding SupNote, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,12" />
+
+                                    <Button Content="Lưu Nhà cung cấp" Style="{StaticResource PrimaryButton}" Height="38" Command="{Binding SaveSupplierCommand}" Margin="0,0,0,8" />
+                                    <Button Content="Ngừng / Khôi phục hợp tác" Style="{StaticResource SecondaryButton}" Height="34"
+                                            IsEnabled="{Binding IsEditingSupplier}" Command="{Binding ToggleSupplierActiveCommand}" CommandParameter="{Binding SelectedSupplier}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- TAB 2: NHẬT KÝ KIỂM TOÁN (AUDIT LOG) -->
+            <TabItem Header="2. Nhật ký Kiểm toán (Audit Log)" Padding="14,8" FontWeight="SemiBold"
+                     Visibility="{Binding CanReadAuditLogs, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Border Style="{StaticResource CardBorder}" Margin="0,10,0,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                <TextBlock Text="Hành động:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <ComboBox Width="185" Style="{StaticResource ModernComboBox}" ItemsSource="{Binding AuditActionOptions}" SelectedItem="{Binding AuditActionFilter}" Margin="0,0,10,0" />
+                                <TextBox Width="115" Style="{StaticResource ModernTextBox}" Text="{Binding AuditFromDateText, UpdateSourceTrigger=PropertyChanged}" Tag="Từ yyyy-MM-dd" Margin="0,0,6,0" />
+                                <TextBox Width="115" Style="{StaticResource ModernTextBox}" Text="{Binding AuditToDateText, UpdateSourceTrigger=PropertyChanged}" Tag="Đến yyyy-MM-dd" Margin="0,0,8,0" />
+                                <Button Content="Lọc Nhật ký" Style="{StaticResource PrimaryButton}" Command="{Binding FilterAuditLogsCommand}" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <DataGrid Grid.Row="1" Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding AuditLogs}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Thời gian" Binding="{Binding CreatedAt}" Width="145" />
+                                <DataGridTextColumn Header="Tài khoản" Binding="{Binding Username}" Width="105" />
+                                <DataGridTextColumn Header="Hành động" Binding="{Binding Action}" Width="155" />
+                                <DataGridTextColumn Header="Đối tượng" Binding="{Binding EntityType}" Width="105" />
+                                <DataGridTextColumn Header="Mã" Binding="{Binding EntityId}" Width="105" />
+                                <DataGridTextColumn Header="Chi tiết kiểm toán" Binding="{Binding Details}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <DockPanel Grid.Row="2" Margin="0,10,0,0">
+                            <TextBlock Text="{Binding AuditPageInfo}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Content="← Trang trước" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0" IsEnabled="{Binding HasPrevAuditPage}" Command="{Binding PrevAuditPageCommand}" />
+                                <Button Content="Trang sau →" Style="{StaticResource SecondaryButton}" IsEnabled="{Binding HasNextAuditPage}" Command="{Binding NextAuditPageCommand}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Grid>
+                </Border>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

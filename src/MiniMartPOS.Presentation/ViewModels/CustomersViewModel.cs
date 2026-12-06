@@ -6,7 +6,7 @@ using MiniMartPOS.Core.Entities;
 using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
 
-namespace MiniMartPOS.Desktop.ViewModels;
+namespace MiniMartPOS.Presentation.ViewModels;
 
 public sealed partial class CustomersViewModel : ObservableObject
 {
@@ -40,10 +40,12 @@ public sealed partial class CustomersViewModel : ObservableObject
     private string? _statusMessage;
 
     public ObservableCollection<CustomerDto> Customers { get; } = [];
+    public ObservableCollection<PointTransactionDto> PointHistory { get; } = [];
 
     public bool CanEditCustomers => _session.HasExecuteAccess(AppFunction.CUSTOMER_LOYALTY);
     public bool IsEditing => EditingCustomerId.HasValue;
     public bool HasSelectedCustomer => SelectedCustomer is not null;
+    public bool HasPointHistory => PointHistory.Count > 0;
     public bool HasPrevPage => CurrentPage > 1;
     public bool HasNextPage => Customers.Count >= PageSize;
     public string FormHeading => IsEditing ? $"Chỉnh sửa khách hàng (#{EditingCustomerId})" : "Thêm khách hàng thành viên";
@@ -68,22 +70,49 @@ public sealed partial class CustomersViewModel : ObservableObject
             OnPropertyChanged(nameof(HasPrevPage));
             OnPropertyChanged(nameof(HasNextPage));
             OnPropertyChanged(nameof(PageInfo));
+            await LoadPointHistoryAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi tải danh sách khách hàng");
         }
     }
 
     partial void OnSelectedCustomerChanged(CustomerDto? value)
     {
         OnPropertyChanged(nameof(HasSelectedCustomer));
-        if (value is null) return;
+        if (value is null)
+        {
+            PointHistory.Clear();
+            OnPropertyChanged(nameof(HasPointHistory));
+            return;
+        }
         EditingCustomerId = value.Id;
         FormName = value.Name;
         FormPhone = value.Phone;
         OnPropertyChanged(nameof(IsEditing));
         OnPropertyChanged(nameof(FormHeading));
+        _ = LoadPointHistoryAsync();
+    }
+
+    private async Task LoadPointHistoryAsync()
+    {
+        PointHistory.Clear();
+        if (SelectedCustomer is null)
+        {
+            OnPropertyChanged(nameof(HasPointHistory));
+            return;
+        }
+        try
+        {
+            var txs = await _customerService.GetPointHistoryAsync(SelectedCustomer.Id);
+            foreach (var tx in txs) PointHistory.Add(tx);
+        }
+        catch (Exception)
+        {
+            // Non-blocking ledger fetch
+        }
+        OnPropertyChanged(nameof(HasPointHistory));
     }
 
     [RelayCommand]
@@ -144,9 +173,9 @@ public sealed partial class CustomersViewModel : ObservableObject
 
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi lưu khách hàng");
         }
     }
 
@@ -164,9 +193,9 @@ public sealed partial class CustomersViewModel : ObservableObject
             ResetForm();
             await LoadAsync();
         }
-        catch (AppException ex)
+        catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            ErrorMessage = ViewModelErrorHelper.Format(ex, "Lỗi xóa khách hàng");
         }
     }
 }

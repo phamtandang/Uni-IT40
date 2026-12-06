@@ -47,10 +47,38 @@ public sealed class Product
     public string Unit { get; set; } = "Cái";
     public decimal CostPrice { get; set; }
     public decimal SalePrice { get; set; }
-    public int StockQty { get; set; }
-    public int MinStock { get; set; } = 5;
+    public decimal StockQty { get; set; }
+    public decimal MinStock { get; set; } = 5m;
     public bool IsActive { get; set; } = true;
     public string CreatedAt { get; set; } = string.Empty;
+    public List<ProductUnit> Units { get; set; } = [];
+    public List<ProductBatch> Batches { get; set; } = [];
+}
+
+public sealed class ProductUnit
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public Product? Product { get; set; }
+    public string UnitName { get; set; } = string.Empty;
+    public decimal ConversionFactor { get; set; } = 1m;
+    public string? UnitBarcode { get; set; }
+    public decimal UnitSalePrice { get; set; }
+}
+
+public sealed class ProductBatch
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public Product? Product { get; set; }
+    public string BatchCode { get; set; } = string.Empty;
+    public DateTime? ExpiryDate { get; set; }
+    public decimal InitialQty { get; set; }
+    public decimal RemainingQty { get; set; }
+    public decimal UnitCost { get; set; }
+    public int? StockReceiptId { get; set; }
+    public StockReceipt? StockReceipt { get; set; }
+    public string ReceivedAt { get; set; } = string.Empty;
 }
 
 public sealed class Customer
@@ -59,6 +87,20 @@ public sealed class Customer
     public string Name { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
     public int Points { get; set; }
+    public string CreatedAt { get; set; } = string.Empty;
+    public List<PointTransaction> PointTransactions { get; set; } = [];
+}
+
+public sealed class Supplier
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Phone { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string? TaxCode { get; set; }
+    public string Note { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
     public string CreatedAt { get; set; } = string.Empty;
 }
 

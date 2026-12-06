@@ -13,8 +13,11 @@ using MiniMartPOS.Core.DTOs;
 using MiniMartPOS.Core.Entities;
 using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
+using MiniMartPOS.Desktop.Services;
 using MiniMartPOS.Desktop.ViewModels;
 using MiniMartPOS.Desktop.Windows;
+using MiniMartPOS.Presentation.Abstractions;
+using MiniMartPOS.Presentation.ViewModels;
 
 namespace MiniMartPOS.Desktop;
 
@@ -60,6 +63,11 @@ public partial class App : Application
             services.AddTransient<IReportService, ReportService>();
             services.AddTransient<IStoreSettingsService, StoreSettingsService>();
             services.AddTransient<IDatabaseBackupService, DatabaseBackupService>();
+            services.AddTransient<ICashShiftService, CashShiftService>();
+            services.AddTransient<ISupplierService, SupplierService>();
+            services.AddTransient<IAuditLogService, AuditLogService>();
+
+            services.AddSingleton<IPlatformConfirmationService, AvaloniaConfirmationService>();
 
             services.AddTransient<LoginViewModel>();
             services.AddTransient<ChangePasswordViewModel>();
@@ -69,6 +77,8 @@ public partial class App : Application
             services.AddTransient<ProductsViewModel>();
             services.AddTransient<CustomersViewModel>();
             services.AddTransient<InventoryViewModel>();
+            services.AddTransient<ShiftsViewModel>();
+            services.AddTransient<SuppliersAuditViewModel>();
             services.AddTransient<DashboardViewModel>();
             services.AddTransient<UsersViewModel>();
 
@@ -263,10 +273,26 @@ public partial class App : Application
                 await FlushUiAsync(350);
                 SaveWindowPng(mainWin, Path.Combine(outDir, "09-users-raci-view.png"));
 
-                // 10: CustomersView (Full CRUD & Loyalty Points)
+                // 10: CustomersView (Full CRUD & Loyalty Point Ledger)
                 await mainVm.NavigateAsync(NavSection.Customers);
                 await FlushUiAsync(350);
                 SaveWindowPng(mainWin, Path.Combine(outDir, "10-customers-view.png"));
+
+                // 11: ShiftsView (Cash Shift Open/Close & Drawer Reconciliation)
+                await mainVm.NavigateAsync(NavSection.Shifts);
+                if (mainVm.CurrentViewModel is ShiftsViewModel shiftVm && shiftVm.NoOpenShift)
+                {
+                    shiftVm.OpeningCash = 1_500_000m;
+                    shiftVm.OpenNote = "Ca sáng 2K-MiniShop and Food";
+                    await shiftVm.OpenShiftAsync();
+                }
+                await FlushUiAsync(350);
+                SaveWindowPng(mainWin, Path.Combine(outDir, "11-shifts-view.png"));
+
+                // 12: SuppliersAuditView (Supplier CRUD & Audit Log)
+                await mainVm.NavigateAsync(NavSection.SuppliersAudit);
+                await FlushUiAsync(350);
+                SaveWindowPng(mainWin, Path.Combine(outDir, "12-suppliers-audit-view.png"));
 
                 mainWin.Close();
             });
