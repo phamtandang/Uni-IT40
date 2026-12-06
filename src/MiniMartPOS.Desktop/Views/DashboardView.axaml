@@ -4,40 +4,59 @@
              x:Class="MiniMartPOS.Desktop.Views.DashboardView"
              x:DataType="vm:DashboardViewModel">
   <ScrollViewer>
-    <StackPanel Spacing="16">
+    <StackPanel Spacing="14">
+      <!-- Date Range Filter Bar -->
+      <Border Classes="card" Padding="14,10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+            <TextBlock Text="Báo cáo Doanh thu, Giá vốn (COGS) &amp; Lợi nhuận gộp" FontSize="15.5" FontWeight="Bold" />
+            <TextBlock Text="{Binding DateRangeLabel, StringFormat='Kỳ báo cáo: {0}'}" FontSize="12" Foreground="#64748B" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock Text="Từ:" VerticalAlignment="Center" FontSize="12.5" Foreground="#475569" />
+            <TextBox Width="125" Text="{Binding FromDateText}" Watermark="yyyy-MM-dd" />
+            <TextBlock Text="Đến:" VerticalAlignment="Center" FontSize="12.5" Foreground="#475569" />
+            <TextBox Width="125" Text="{Binding ToDateText}" Watermark="yyyy-MM-dd" />
+            <Button Classes="primary" Content="Lọc" Command="{Binding LoadCommand}" />
+            <Button Classes="secondary" Content="Tất cả" Command="{Binding ClearDateFilterCommand}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
       <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="8" Padding="12,10">
         <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" FontSize="12.5" TextWrapping="Wrap" />
       </Border>
 
-      <!-- KPI Row -->
+      <!-- KPI Row 1: Revenue, COGS, Gross Profit, Low Stock -->
       <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="14">
         <Border Grid.Column="0" Classes="card">
           <StackPanel Spacing="4">
-            <TextBlock Text="Doanh thu hôm nay" FontSize="12.5" Foreground="#64748B" />
-            <TextBlock Text="{Binding TodayRevenue, Converter={StaticResource VndConv}}"
-                       FontSize="22" FontWeight="Bold" Foreground="#059669" />
-            <TextBlock Text="{Binding TodayOrdersCount, StringFormat='{}{0} hóa đơn hoàn tất'}"
-                       FontSize="12" Foreground="#475569" />
+            <TextBlock Text="Doanh thu kỳ lọc" FontSize="12.5" Foreground="#64748B" />
+            <TextBlock Text="{Binding OverallRevenue, Converter={StaticResource VndConv}}"
+                       FontSize="21" FontWeight="Bold" Foreground="#059669" />
+            <TextBlock Text="{Binding OverallOrdersCount, StringFormat='{}{0} hóa đơn · Không gồm VAT (HKD)'}"
+                       FontSize="11.5" Foreground="#475569" />
           </StackPanel>
         </Border>
 
         <Border Grid.Column="1" Classes="card">
           <StackPanel Spacing="4">
-            <TextBlock Text="Tổng doanh thu lũy kế" FontSize="12.5" Foreground="#64748B" />
-            <TextBlock Text="{Binding OverallRevenue, Converter={StaticResource VndConv}}"
-                       FontSize="22" FontWeight="Bold" Foreground="#0F172A" />
-            <TextBlock Text="{Binding OverallOrdersCount, StringFormat='{}{0} hóa đơn'}"
-                       FontSize="12" Foreground="#475569" />
+            <TextBlock Text="Giá vốn hàng bán (COGS)" FontSize="12.5" Foreground="#64748B" />
+            <TextBlock Text="{Binding TotalCogs, Converter={StaticResource VndConv}}"
+                       FontSize="21" FontWeight="Bold" Foreground="#D97706" />
+            <TextBlock Text="{Binding TodayCogs, Converter={StaticResource VndConv}, StringFormat='Hôm nay: {0}'}"
+                       FontSize="11.5" Foreground="#475569" />
           </StackPanel>
         </Border>
 
         <Border Grid.Column="2" Classes="card">
           <StackPanel Spacing="4">
-            <TextBlock Text="Giá trị đơn trung bình" FontSize="12.5" Foreground="#64748B" />
-            <TextBlock Text="{Binding AvgOrderValue, Converter={StaticResource VndConv}}"
-                       FontSize="22" FontWeight="Bold" Foreground="#2563EB" />
-            <TextBlock Text="Không gồm thuế GTGT (HKD)" FontSize="12" Foreground="#475569" />
+            <TextBlock Text="Lợi nhuận gộp (Gross Profit)" FontSize="12.5" Foreground="#64748B" />
+            <TextBlock Text="{Binding GrossProfit, Converter={StaticResource VndConv}}"
+                       FontSize="21" FontWeight="Bold" Foreground="#2563EB" />
+            <TextBlock Text="{Binding GrossMarginPercent, StringFormat='Biên lợi nhuận gộp: {0:F1}%'}"
+                       FontSize="11.5" FontWeight="SemiBold" Foreground="#2563EB" />
           </StackPanel>
         </Border>
 
@@ -45,9 +64,36 @@
           <StackPanel Spacing="4">
             <TextBlock Text="Cảnh báo tồn kho (BM02)" FontSize="12.5" Foreground="#64748B" />
             <TextBlock Text="{Binding LowStockCount, StringFormat='{}{0} mặt hàng sắp hết'}"
-                       FontSize="22" FontWeight="Bold" Foreground="#DC2626" />
+                       FontSize="21" FontWeight="Bold" Foreground="#DC2626" />
             <TextBlock Text="{Binding TotalActiveProducts, StringFormat='Tổng {0} sản phẩm đang bán'}"
-                       FontSize="12" Foreground="#475569" />
+                       FontSize="11.5" Foreground="#475569" />
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- KPI Row 2: Today & Avg Order -->
+      <Grid ColumnDefinitions="*,*,*" ColumnSpacing="14">
+        <Border Grid.Column="0" Classes="card" Padding="14,12">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Doanh thu hôm nay" FontSize="12" Foreground="#64748B" />
+            <TextBlock Text="{Binding TodayRevenue, Converter={StaticResource VndConv}}" FontSize="18" FontWeight="Bold" Foreground="#059669" />
+            <TextBlock Text="{Binding TodayOrdersCount, StringFormat='{}{0} hóa đơn hoàn tất'}" FontSize="11.5" Foreground="#475569" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="1" Classes="card" Padding="14,12">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Lợi nhuận gộp hôm nay" FontSize="12" Foreground="#64748B" />
+            <TextBlock Text="{Binding TodayGrossProfit, Converter={StaticResource VndConv}}" FontSize="18" FontWeight="Bold" Foreground="#2563EB" />
+            <TextBlock Text="Doanh thu hôm nay − Giá vốn (COGS)" FontSize="11.5" Foreground="#475569" />
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="2" Classes="card" Padding="14,12">
+          <StackPanel Spacing="2">
+            <TextBlock Text="Giá trị đơn trung bình" FontSize="12" Foreground="#64748B" />
+            <TextBlock Text="{Binding AvgOrderValue, Converter={StaticResource VndConv}}" FontSize="18" FontWeight="Bold" Foreground="#7C3AED" />
+            <TextBlock Text="Không gồm thuế GTGT (HKD)" FontSize="11.5" Foreground="#475569" />
           </StackPanel>
         </Border>
       </Grid>
@@ -89,7 +135,7 @@
         <Border Grid.Column="0" Classes="card">
           <StackPanel Spacing="10">
             <TextBlock Text="Top 5 Sản phẩm bán chạy" FontSize="15" FontWeight="Bold" />
-            <DataGrid ItemsSource="{Binding TopProducts}" AutoGenerateColumns="False" IsReadOnly="True" Height="270">
+            <DataGrid ItemsSource="{Binding TopProducts}" AutoGenerateColumns="False" IsReadOnly="True" Height="230">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="Auto" />
                 <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
@@ -104,7 +150,7 @@
           <StackPanel Spacing="10">
             <TextBlock Text="Danh sách Đề nghị nhập hàng (BM02 — Tồn &lt;= Min)"
                        FontSize="15" FontWeight="Bold" Foreground="#B91C1C" />
-            <DataGrid ItemsSource="{Binding LowStockProducts}" AutoGenerateColumns="False" IsReadOnly="True" Height="270">
+            <DataGrid ItemsSource="{Binding LowStockProducts}" AutoGenerateColumns="False" IsReadOnly="True" Height="230">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="Auto" />
                 <DataGridTextColumn Header="Sản phẩm" Binding="{Binding Name}" Width="*" />

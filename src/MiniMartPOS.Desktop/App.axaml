@@ -17,6 +17,7 @@
     <conv:BoolToActiveTextConverter x:Key="ActiveTextConv" />
     <conv:DiffQtyBrushConverter x:Key="DiffBrushConv" />
     <conv:LowStockBrushConverter x:Key="LowStockBrushConv" />
+    <conv:PurchaseOrderStatusViConverter x:Key="PoStatusViConv" />
   </Application.Resources>
 
   <Application.Styles>

@@ -226,6 +226,8 @@
               </Grid>
             </StackPanel>
 
+            <TextBox Text="{Binding Note}" Watermark="Ghi chú hóa đơn (tùy chọn)..." />
+
             <Button Classes="primary" Content="Thanh toán &amp; In hóa đơn (BM01)"
                     Command="{Binding CheckoutCommand}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"

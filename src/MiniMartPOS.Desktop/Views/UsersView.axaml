@@ -3,167 +3,298 @@
              xmlns:vm="clr-namespace:MiniMartPOS.Desktop.ViewModels"
              x:Class="MiniMartPOS.Desktop.Views.UsersView"
              x:DataType="vm:UsersViewModel">
-  <Grid ColumnDefinitions="6.4*,5.6*" ColumnSpacing="16">
-    <!-- Left Column: User Lifecycle Table + Create User -->
-    <Grid Grid.Column="0" RowDefinitions="*,Auto" RowSpacing="14">
-      <Border Grid.Row="0" Classes="card">
-        <Grid RowDefinitions="Auto,*,Auto">
-          <StackPanel Grid.Row="0" Spacing="3" Margin="0,0,0,10">
-            <TextBlock Text="Danh sách Nhân sự &amp; Vòng đời Trạng thái (5 Trạng thái)" FontSize="15.5" FontWeight="Bold" />
-            <TextBlock Text="PENDING · ACTIVE · LOCKED (tự khóa sau 5 lần sai) · SUSPENDED · RESIGNED (nghỉ việc)"
-                       FontSize="11.5" Foreground="#64748B" />
-          </StackPanel>
+  <Grid>
+    <Grid RowDefinitions="Auto,*">
+      <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,8">
+        <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="10,8">
+          <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" FontSize="12" TextWrapping="Wrap" />
+        </Border>
+        <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="10,8">
+          <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
+        </Border>
+      </StackPanel>
 
-          <DataGrid Grid.Row="1" ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser}"
-                    AutoGenerateColumns="False" IsReadOnly="True">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="User" Binding="{Binding Username}" Width="Auto" />
-              <DataGridTextColumn Header="Họ và tên" Binding="{Binding FullName}" Width="*" />
-              <DataGridTextColumn Header="Vai trò" Binding="{Binding Role}" Width="Auto" />
-              <DataGridTemplateColumn Header="Trạng thái" Width="Auto">
-                <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate>
-                    <Border Background="{Binding Status, Converter={StaticResource UserStatusBrushConv}}"
-                            CornerRadius="6" Padding="8,3" HorizontalAlignment="Center" VerticalAlignment="Center">
-                      <TextBlock Text="{Binding Status, Converter={StaticResource UserStatusShortConv}}"
-                                 Foreground="White" FontSize="11" FontWeight="Bold" />
-                    </Border>
-                  </DataTemplate>
-                </DataGridTemplateColumn.CellTemplate>
-              </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Sai" Binding="{Binding FailedLoginCount}" Width="Auto" />
-            </DataGrid.Columns>
-          </DataGrid>
+      <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTabIndex}">
+        <!-- TAB 1: NHÂN SỰ & PHÂN QUYỀN RACI -->
+        <TabItem Header="1. Nhân sự &amp; Phân quyền RACI">
+          <Grid ColumnDefinitions="6.4*,5.6*" ColumnSpacing="16" Margin="0,12,0,0">
+            <!-- Left Column: User Lifecycle Table + Create User -->
+            <Grid Grid.Column="0" RowDefinitions="*,Auto" RowSpacing="14">
+              <Border Grid.Row="0" Classes="card">
+                <Grid RowDefinitions="Auto,*,Auto">
+                  <StackPanel Grid.Row="0" Spacing="3" Margin="0,0,0,10">
+                    <TextBlock Text="Danh sách Nhân sự &amp; Vòng đời Trạng thái (5 Trạng thái)" FontSize="15.5" FontWeight="Bold" />
+                    <TextBlock Text="PENDING · ACTIVE · LOCKED (tự khóa sau 5 lần sai) · SUSPENDED · RESIGNED (vĩnh viễn)"
+                               FontSize="11.5" Foreground="#64748B" />
+                  </StackPanel>
 
-          <!-- 5-State Transition Buttons -->
-          <StackPanel Grid.Row="2" Spacing="8" Margin="0,12,0,0">
-            <TextBlock Text="{Binding SelectedUser.Username, StringFormat='Điều khiển trạng thái vòng đời cho: {0}'}"
-                       FontSize="12.5" FontWeight="SemiBold" Foreground="#334155" />
-            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8" IsEnabled="{Binding CanManageUsers}">
-              <Button Grid.Column="0" Classes="primary" Content="Kích hoạt (ACTIVE)" FontSize="11.5" Padding="6,8"
-                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                      Command="{Binding ActivateUserCommand}" CommandParameter="{Binding SelectedUser}" />
-              <Button Grid.Column="1" Classes="danger" Content="Khóa (LOCKED)" FontSize="11.5" Padding="6,8"
-                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                      Command="{Binding LockUserCommand}" CommandParameter="{Binding SelectedUser}" />
-              <Button Grid.Column="2" Classes="secondary" Content="Đình chỉ" FontSize="11.5" Padding="6,8"
-                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                      Command="{Binding SuspendUserCommand}" CommandParameter="{Binding SelectedUser}" />
-              <Button Grid.Column="3" Classes="secondary" Content="Nghỉ việc" FontSize="11.5" Padding="6,8"
-                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                      Command="{Binding ResignUserCommand}" CommandParameter="{Binding SelectedUser}" />
+                  <DataGrid Grid.Row="1" ItemsSource="{Binding Users}" SelectedItem="{Binding SelectedUser}"
+                            AutoGenerateColumns="False" IsReadOnly="True">
+                    <DataGrid.Columns>
+                      <DataGridTextColumn Header="User" Binding="{Binding Username}" Width="Auto" />
+                      <DataGridTextColumn Header="Họ và tên" Binding="{Binding FullName}" Width="*" />
+                      <DataGridTextColumn Header="Vai trò" Binding="{Binding Role}" Width="Auto" />
+                      <DataGridTemplateColumn Header="Trạng thái" Width="Auto">
+                        <DataGridTemplateColumn.CellTemplate>
+                          <DataTemplate>
+                            <Border Background="{Binding Status, Converter={StaticResource UserStatusBrushConv}}"
+                                    CornerRadius="6" Padding="8,3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Status, Converter={StaticResource UserStatusShortConv}}"
+                                         Foreground="White" FontSize="11" FontWeight="Bold" />
+                            </Border>
+                          </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                      </DataGridTemplateColumn>
+                      <DataGridTextColumn Header="Sai" Binding="{Binding FailedLoginCount}" Width="Auto" />
+                    </DataGrid.Columns>
+                  </DataGrid>
+
+                  <!-- 5-State Transition Buttons -->
+                  <StackPanel Grid.Row="2" Spacing="8" Margin="0,12,0,0">
+                    <TextBlock Text="{Binding SelectedUser.Username, StringFormat='Điều khiển trạng thái vòng đời cho: {0}'}"
+                               FontSize="12.5" FontWeight="SemiBold" Foreground="#334155" />
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8" IsEnabled="{Binding CanManageUsers}">
+                      <Button Grid.Column="0" Classes="primary" Content="Kích hoạt (ACTIVE)" FontSize="11.5" Padding="6,8"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                              Command="{Binding ActivateUserCommand}" CommandParameter="{Binding SelectedUser}" />
+                      <Button Grid.Column="1" Classes="danger" Content="Khóa (LOCKED)" FontSize="11.5" Padding="6,8"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                              Command="{Binding LockUserCommand}" CommandParameter="{Binding SelectedUser}" />
+                      <Button Grid.Column="2" Classes="secondary" Content="Đình chỉ" FontSize="11.5" Padding="6,8"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                              Command="{Binding SuspendUserCommand}" CommandParameter="{Binding SelectedUser}" />
+                      <Button Grid.Column="3" Classes="secondary" Content="Nghỉ việc" FontSize="11.5" Padding="6,8"
+                              HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                              Command="{Binding RequestResignUserCommand}" />
+                    </Grid>
+                  </StackPanel>
+                </Grid>
+              </Border>
+
+              <!-- Create User Box -->
+              <Border Grid.Row="1" Classes="card" IsEnabled="{Binding CanManageUsers}">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="Tạo tài khoản Nhân viên mới (tự sinh 10 dòng RACI mặc định)" FontSize="14.5" FontWeight="Bold" />
+
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <TextBox Grid.Column="0" Text="{Binding NewUsername}" Watermark="Username..." />
+                    <TextBox Grid.Column="1" Text="{Binding NewPassword}" PasswordChar="●" Watermark="Mật khẩu (>= 6 ký tự)..." />
+                    <TextBox Grid.Column="2" Text="{Binding NewFullName}" Watermark="Họ và tên nhân viên..." />
+                  </Grid>
+
+                  <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
+                    <ComboBox Grid.Column="0" ItemsSource="{Binding Roles}" SelectedItem="{Binding NewRole}"
+                              HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding, Converter={StaticResource RoleViConv}}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding InitialStatuses}" SelectedItem="{Binding NewInitialStatus}"
+                              HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding, Converter={StaticResource UserStatusViConv}}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <Button Grid.Column="2" Classes="primary" Content="+ Tạo tài khoản" Padding="14,8"
+                            Command="{Binding CreateUserCommand}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
             </Grid>
-          </StackPanel>
-        </Grid>
-      </Border>
 
-      <!-- Create User Box -->
-      <Border Grid.Row="1" Classes="card" IsEnabled="{Binding CanManageUsers}">
-        <StackPanel Spacing="10">
-          <TextBlock Text="Tạo tài khoản Nhân viên mới (tự sinh 10 dòng RACI mặc định)" FontSize="14.5" FontWeight="Bold" />
+            <!-- Right Column: Edit Name/Role + Reset Password + 10-Function RACI Matrix -->
+            <Border Grid.Column="1" Classes="card">
+              <Grid RowDefinitions="Auto,Auto,*,Auto">
+                <StackPanel Grid.Row="0" Spacing="3" Margin="0,0,0,10">
+                  <TextBlock Text="Cập nhật Nhân sự &amp; Phân quyền RACI (10 Chức năng)" FontSize="15.5" FontWeight="Bold" />
+                  <TextBlock Text="A: Phê duyệt/Hủy · R: Thực thi · C: Tham vấn · I: Chỉ xem · NONE: Cấm truy cập"
+                             FontSize="11.5" Foreground="#64748B" />
+                </StackPanel>
 
-          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-            <TextBox Grid.Column="0" Text="{Binding NewUsername}" Watermark="Username..." />
-            <TextBox Grid.Column="1" Text="{Binding NewPassword}" PasswordChar="●" Watermark="Mật khẩu (>= 6 ký tự)..." />
-            <TextBox Grid.Column="2" Text="{Binding NewFullName}" Watermark="Họ và tên nhân viên..." />
+                <!-- Edit User Info & Reset Password -->
+                <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8"
+                        Padding="10" Margin="0,0,0,10">
+                  <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,125,Auto" ColumnSpacing="6" IsEnabled="{Binding CanManageUsers}">
+                      <TextBox Grid.Column="0" Text="{Binding EditFullName}" Watermark="Họ tên nhân viên..." />
+                      <ComboBox Grid.Column="1" ItemsSource="{Binding Roles}" SelectedItem="{Binding EditRole}" HorizontalAlignment="Stretch" />
+                      <Button Grid.Column="2" Classes="primary" Content="Lưu TT" Padding="10,7" Command="{Binding SaveUserInfoCommand}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,125,Auto" ColumnSpacing="6" IsEnabled="{Binding CanManageUsers}">
+                      <TextBlock Grid.Column="0" VerticalAlignment="Center" FontSize="12"
+                                 Foreground="{Binding SelectedUser.Status, Converter={StaticResource UserStatusBrushConv}}">
+                        <Run Text="{Binding SelectedUser.Status, Converter={StaticResource UserStatusShortConv}}" />
+                        <Run Text=" · User: " />
+                        <Run Text="{Binding SelectedUser.Username}" />
+                      </TextBlock>
+                      <TextBox Grid.Column="1" Text="{Binding ResetPasswordText}" PasswordChar="●" Watermark="MK mới (>=6)..." />
+                      <Button Grid.Column="2" Classes="secondary" Content="Đặt lại MK" Command="{Binding ResetPasswordCommand}" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+
+                <!-- RACI Assignment DataGrid -->
+                <DataGrid Grid.Row="2" ItemsSource="{Binding SelectedUserRaciRows}" AutoGenerateColumns="False" IsReadOnly="False">
+                  <DataGrid.Columns>
+                    <DataGridTextColumn Header="Chức năng nghiệp vụ" Binding="{Binding FunctionName}"
+                                        IsReadOnly="True" Width="*" />
+                    <DataGridTemplateColumn Header="Mức RACI (A/R/C/I/NONE)" Width="215">
+                      <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                          <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}"
+                                    HorizontalAlignment="Stretch" Margin="4,2" Padding="8,4" FontSize="12">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate>
+                                <TextBlock Text="{Binding, Converter={StaticResource RaciViConv}}" FontSize="12" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </DataTemplate>
+                      </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                  </DataGrid.Columns>
+                </DataGrid>
+
+                <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,12,0,0" IsEnabled="{Binding CanManageUsers}">
+                  <Button Grid.Column="0" Classes="secondary" Content="Khôi phục mặc định Vai trò"
+                          Command="{Binding ApplyRoleDefaultsCommand}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,10" />
+                  <Button Grid.Column="1" Classes="primary" Content="Lưu ma trận RACI"
+                          Command="{Binding SaveRaciCommand}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,10" />
+                </Grid>
+              </Grid>
+            </Border>
           </Grid>
+        </TabItem>
 
-          <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
-            <ComboBox Grid.Column="0" ItemsSource="{Binding Roles}" SelectedItem="{Binding NewRole}"
-                      HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
-                <DataTemplate>
-                  <TextBlock Text="{Binding, Converter={StaticResource RoleViConv}}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+        <!-- TAB 2: CẤU HÌNH CỬA HÀNG (HKD) & SAO LƯU CSDL (SQLITE WAL) -->
+        <TabItem Header="2. Cấu hình Cửa hàng (HKD) &amp; Sao lưu CSDL (WAL)">
+          <ScrollViewer Margin="0,12,0,0">
+            <Grid ColumnDefinitions="7*,5*" ColumnSpacing="16">
+              <!-- Store Settings Form -->
+              <Border Grid.Column="0" Classes="card" IsEnabled="{Binding CanManageUsers}">
+                <StackPanel Spacing="10">
+                  <TextBlock Text="Thông tin Cửa hàng Hộ Kinh Doanh (HKD) &amp; Tài khoản QR" FontSize="15.5" FontWeight="Bold" />
 
-            <ComboBox Grid.Column="1" ItemsSource="{Binding InitialStatuses}" SelectedItem="{Binding NewInitialStatus}"
-                      HorizontalAlignment="Stretch">
-              <ComboBox.ItemTemplate>
-                <DataTemplate>
-                  <TextBlock Text="{Binding, Converter={StaticResource UserStatusViConv}}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <StackPanel Grid.Column="0" Spacing="4">
+                      <TextBlock Text="Tên cửa hàng *" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                      <TextBox Text="{Binding StoreName}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                      <TextBlock Text="Loại hình kinh doanh *" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                      <TextBox Text="{Binding StoreBusinessType}" />
+                    </StackPanel>
+                  </Grid>
 
-            <Button Grid.Column="2" Classes="primary" Content="+ Tạo tài khoản" Padding="14,8"
-                    Command="{Binding CreateUserCommand}" />
-          </Grid>
-        </StackPanel>
-      </Border>
+                  <Grid ColumnDefinitions="2*,*" ColumnSpacing="10">
+                    <StackPanel Grid.Column="0" Spacing="4">
+                      <TextBlock Text="Địa chỉ *" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                      <TextBox Text="{Binding StoreAddress}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                      <TextBlock Text="Hotline (10 số VN) *" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                      <TextBox Text="{Binding StoreHotline}" />
+                    </StackPanel>
+                  </Grid>
+
+                  <Border BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                    <TextBlock Text="Tài khoản Ngân hàng VietQR (EMVCo NAPAS247) &amp; Ví MoMo" FontSize="14" FontWeight="Bold" />
+                  </Border>
+
+                  <Grid ColumnDefinitions="*,90,115" ColumnSpacing="10">
+                    <StackPanel Grid.Column="0" Spacing="4">
+                      <TextBlock Text="Tên ngân hàng" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                      <TextBox Text="{Binding StoreBankName}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                      <TextBlock Text="Mã NH" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                      <TextBox Text="{Binding StoreBankCode}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="4">
+                      <TextBlock Text="Bank BIN (6 số)" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                      <TextBox Text="{Binding StoreBankBin}" />
+                    </StackPanel>
+                  </Grid>
+
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <StackPanel Grid.Column="0" Spacing="4">
+                      <TextBlock Text="Số tài khoản *" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                      <TextBox Text="{Binding StoreBankAccount}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                      <TextBlock Text="Tên chủ tài khoản *" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                      <TextBox Text="{Binding StoreBankAccountName}" />
+                    </StackPanel>
+                  </Grid>
+
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <StackPanel Grid.Column="0" Spacing="4">
+                      <TextBlock Text="SĐT Ví MoMo (10 số) *" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                      <TextBox Text="{Binding StoreMomoPhone}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                      <TextBlock Text="Tên chủ Ví MoMo *" FontSize="12" FontWeight="SemiBold" Foreground="#475569" />
+                      <TextBox Text="{Binding StoreMomoName}" />
+                    </StackPanel>
+                  </Grid>
+
+                  <Button Classes="primary" Content="Lưu Cấu hình Cửa hàng (RACI A)"
+                          Command="{Binding SaveStoreSettingsCommand}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="12,11" Margin="0,6,0,0" />
+                </StackPanel>
+              </Border>
+
+              <!-- SQLite WAL Backup Panel -->
+              <Border Grid.Column="1" Classes="card">
+                <StackPanel Spacing="12">
+                  <TextBlock Text="Sao lưu Cơ sở dữ liệu SQLite (WAL)" FontSize="15.5" FontWeight="Bold" />
+                  <TextBlock Text="Thực hiện lệnh VACUUM INTO an toàn cho SQLite WAL (không chặn bán hàng POS) và tự động kiểm tra tính toàn vẹn bằng PRAGMA integrity_check = OK."
+                             FontSize="12.5" Foreground="#475569" TextWrapping="Wrap" />
+
+                  <Button Classes="primary" Content="Sao lưu CSDL SQLite (WAL) ngay"
+                          IsEnabled="{Binding CanManageUsers}"
+                          Command="{Binding BackupDatabaseCommand}"
+                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="14,12" />
+
+                  <Border IsVisible="{Binding BackupStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                          Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="8" Padding="12">
+                    <TextBlock Text="{Binding BackupStatusText}" Foreground="#065F46" FontSize="12" TextWrapping="Wrap" />
+                  </Border>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </ScrollViewer>
+        </TabItem>
+      </TabControl>
     </Grid>
 
-    <!-- Right Column: Reset Password + 10-Function RACI Matrix -->
-    <Border Grid.Column="1" Classes="card">
-      <Grid RowDefinitions="Auto,Auto,*,Auto">
-        <StackPanel Grid.Row="0" Spacing="3" Margin="0,0,0,10">
-          <TextBlock Text="Phân quyền RACI theo Chức năng (10 Chức năng × 5 Mức)" FontSize="15.5" FontWeight="Bold" />
-          <TextBlock Text="A: Phê duyệt/Hủy · R: Thực thi · C: Tham vấn · I: Chỉ xem · NONE: Cấm truy cập"
-                     FontSize="11.5" Foreground="#64748B" />
-        </StackPanel>
-
-        <!-- Selected User Header & Password Reset -->
-        <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8"
-                Padding="12" Margin="0,0,0,12">
-          <Grid ColumnDefinitions="*,118,Auto" ColumnSpacing="8">
-            <StackPanel Grid.Column="0" VerticalAlignment="Center">
-              <TextBlock Text="{Binding SelectedUser.FullName}" FontWeight="Bold" FontSize="13.5" />
-              <TextBlock FontSize="12" Foreground="{Binding SelectedUser.Status, Converter={StaticResource UserStatusBrushConv}}">
-                <Run Text="{Binding SelectedUser.Status, Converter={StaticResource UserStatusShortConv}}" />
-                <Run Text=" · Role: " />
-                <Run Text="{Binding SelectedUser.Role}" />
-              </TextBlock>
-            </StackPanel>
-
-            <TextBox Grid.Column="1" Text="{Binding ResetPasswordText}" PasswordChar="●" Watermark="MK mới (>=6)..." VerticalAlignment="Center" IsEnabled="{Binding CanManageUsers}" />
-            <Button Grid.Column="2" Classes="secondary" Content="Đặt lại MK" Command="{Binding ResetPasswordCommand}" IsEnabled="{Binding CanManageUsers}" />
-          </Grid>
-        </Border>
-
-        <!-- RACI Assignment DataGrid -->
-        <DataGrid Grid.Row="2" ItemsSource="{Binding SelectedUserRaciRows}" AutoGenerateColumns="False" IsReadOnly="False">
-          <DataGrid.Columns>
-            <DataGridTextColumn Header="Chức năng nghiệp vụ" Binding="{Binding FunctionName}"
-                                IsReadOnly="True" Width="*" />
-            <DataGridTemplateColumn Header="Mức RACI (A/R/C/I/NONE)" Width="220">
-              <DataGridTemplateColumn.CellTemplate>
-                <DataTemplate>
-                  <ComboBox ItemsSource="{Binding Levels}" SelectedItem="{Binding Level}"
-                            HorizontalAlignment="Stretch" Margin="4,2" Padding="8,4" FontSize="12">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Text="{Binding, Converter={StaticResource RaciViConv}}" FontSize="12" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                </DataTemplate>
-              </DataGridTemplateColumn.CellTemplate>
-            </DataGridTemplateColumn>
-          </DataGrid.Columns>
-        </DataGrid>
-
-        <!-- Alerts + Save Buttons -->
-        <StackPanel Grid.Row="3" Spacing="8" Margin="0,12,0,0">
-          <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                  Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="8">
-            <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" FontSize="12" TextWrapping="Wrap" />
-          </Border>
-          <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                  Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="8">
-            <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" FontSize="12" TextWrapping="Wrap" />
-          </Border>
-
-          <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsEnabled="{Binding CanManageUsers}">
-            <Button Grid.Column="0" Classes="secondary" Content="Khôi phục mặc định Vai trò"
-                    Command="{Binding ApplyRoleDefaultsCommand}"
+    <!-- Confirmation Overlay before irreversible RESIGNED transition -->
+    <Border IsVisible="{Binding IsResignConfirmVisible}" Background="#800F172A" CornerRadius="12">
+      <Border Classes="card" Width="440" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="12">
+          <TextBlock Text="Xác nhận chuyển trạng thái Nghỉ việc (RESIGNED)" FontSize="15.5" FontWeight="Bold" Foreground="#B91C1C" />
+          <TextBlock Text="{Binding SelectedUser.FullName, StringFormat='Bạn có chắc chắn muốn đánh dấu nhân viên {0} đã nghỉ việc (RESIGNED)? Tài khoản sẽ bị khóa vĩnh viễn và không thể kích hoạt lại.'}"
+                     FontSize="13" Foreground="#334155" TextWrapping="Wrap" />
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,6,0,0">
+            <Button Grid.Column="0" Classes="secondary" Content="Hủy bỏ"
+                    Command="{Binding DismissResignConfirmCommand}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,10" />
-            <Button Grid.Column="1" Classes="primary" Content="Lưu ma trận RACI"
-                    Command="{Binding SaveRaciCommand}"
+            <Button Grid.Column="1" Classes="danger" Content="Xác nhận Nghỉ việc"
+                    Command="{Binding ResignUserCommand}" CommandParameter="{Binding SelectedUser}"
                     HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="10,10" />
           </Grid>
         </StackPanel>
-      </Grid>
+      </Border>
     </Border>
   </Grid>
 </UserControl>

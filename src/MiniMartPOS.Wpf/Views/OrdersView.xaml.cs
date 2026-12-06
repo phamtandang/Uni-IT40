@@ -27,7 +27,8 @@ public partial class OrdersView : UserControl
 
     private void HandleViewReceipt(OrderDto order)
     {
-        App.OpenReceiptDialog(order, 0, Window.GetWindow(this));
+        var store = (DataContext as OrdersViewModel)?.CurrentStoreInfo;
+        App.OpenReceiptDialog(order, order.PointsEarned, Window.GetWindow(this), store);
     }
 
     private void CancelOrderButton_Click(object sender, RoutedEventArgs e)

@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MiniMartPOS.Core.Config;
 using MiniMartPOS.Core.Data;
 using MiniMartPOS.Core.DTOs;
 using MiniMartPOS.Core.Security;
@@ -41,6 +42,8 @@ public partial class App : Application
         services.AddTransient<IOrderService, OrderService>();
         services.AddTransient<IInventoryService, InventoryService>();
         services.AddTransient<IReportService, ReportService>();
+        services.AddTransient<IStoreSettingsService, StoreSettingsService>();
+        services.AddTransient<IDatabaseBackupService, DatabaseBackupService>();
 
         services.AddTransient<LoginViewModel>();
         services.AddTransient<ChangePasswordViewModel>();
@@ -48,6 +51,7 @@ public partial class App : Application
         services.AddTransient<PosViewModel>();
         services.AddTransient<OrdersViewModel>();
         services.AddTransient<ProductsViewModel>();
+        services.AddTransient<CustomersViewModel>();
         services.AddTransient<InventoryViewModel>();
         services.AddTransient<DashboardViewModel>();
         services.AddTransient<UsersViewModel>();
@@ -216,9 +220,9 @@ public partial class App : Application
         return win.ShowDialog() == true && vm.PasswordChanged;
     }
 
-    public static void OpenReceiptDialog(OrderDto order, int pointsEarned = 0, Window? owner = null)
+    public static void OpenReceiptDialog(OrderDto order, int pointsEarned = 0, Window? owner = null, StoreInfo? store = null)
     {
-        var vm = new ReceiptViewModel(order, pointsEarned: pointsEarned);
+        var vm = new ReceiptViewModel(order, store: store, pointsEarned: pointsEarned);
         var win = new ReceiptWindow(vm)
         {
             Owner = owner ?? Current.MainWindow

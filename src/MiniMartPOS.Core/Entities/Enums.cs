@@ -60,3 +60,11 @@ public enum StockIssueType
     RETURN_SUPPLIER,
     INTERNAL
 }
+
+public enum PurchaseOrderStatus
+{
+    DRAFT,
+    APPROVED,
+    RECEIVED,
+    CANCELLED
+}

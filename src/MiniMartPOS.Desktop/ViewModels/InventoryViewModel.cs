@@ -1,12 +1,21 @@
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MiniMartPOS.Core.Config;
 using MiniMartPOS.Core.DTOs;
 using MiniMartPOS.Core.Entities;
+using MiniMartPOS.Core.Export;
 using MiniMartPOS.Core.Security;
 using MiniMartPOS.Core.Services;
 
 namespace MiniMartPOS.Desktop.ViewModels;
+
+public sealed record DraftPoLine(int ProductId, string Sku, string ProductName, string Unit, int OrderedQty, decimal EstimatedUnitCost)
+{
+    public decimal LineTotal => OrderedQty * EstimatedUnitCost;
+}
 
 public sealed record DraftReceiptLine(int ProductId, string Sku, string ProductName, string Unit, int Quantity, decimal UnitCost)
 {
@@ -18,7 +27,7 @@ public sealed record DraftCheckLine(int ProductId, string Sku, string ProductNam
     public int DiffQty => ActualQty - SystemQty;
 }
 
-public sealed record DraftIssueLine(int ProductId, string Sku, string ProductName, string Unit, int Quantity, decimal UnitCost)
+public sealed record DraftIssueLine(int ProductId, string Sku, string ProductName, string Unit, int Quantity, decimal UnitCost, string Reason = "")
 {
     public decimal LineTotal => Quantity * UnitCost;
 }
@@ -27,7 +36,10 @@ public sealed partial class InventoryViewModel : ObservableObject
 {
     private readonly IInventoryService _inventoryService;
     private readonly IProductService _productService;
+    private readonly IStoreSettingsService _storeSettingsService;
     private readonly SessionContext _session;
+
+    private StoreInfo _storeInfo = StoreConfig.Default;
 
     [ObservableProperty]
     private int _selectedTabIndex;
@@ -38,7 +50,32 @@ public sealed partial class InventoryViewModel : ObservableObject
     [ObservableProperty]
     private string? _statusMessage;
 
+    // --- BM02 Purchase Order State ---
+    [ObservableProperty]
+    private string _poSupplierName = string.Empty;
+
+    [ObservableProperty]
+    private string _poExpectedDate = string.Empty;
+
+    [ObservableProperty]
+    private string _poNote = string.Empty;
+
+    [ObservableProperty]
+    private ProductDto? _poSelectedProduct;
+
+    [ObservableProperty]
+    private int _poQty = 20;
+
+    [ObservableProperty]
+    private decimal _poEstimatedCost;
+
+    [ObservableProperty]
+    private PurchaseOrderDto? _selectedPurchaseOrder;
+
     // --- BM03 Receipt State ---
+    [ObservableProperty]
+    private PurchaseOrderDto? _selectedReceiptPo;
+
     [ObservableProperty]
     private string _supplierName = string.Empty;
 
@@ -78,6 +115,9 @@ public sealed partial class InventoryViewModel : ObservableObject
     private StockIssueType _selectedIssueType = StockIssueType.EXPIRED;
 
     [ObservableProperty]
+    private string _issueSupplierName = string.Empty;
+
+    [ObservableProperty]
     private string _issueNote = string.Empty;
 
     [ObservableProperty]
@@ -87,9 +127,16 @@ public sealed partial class InventoryViewModel : ObservableObject
     private int _issueQty = 1;
 
     [ObservableProperty]
+    private string _issueLineReason = string.Empty;
+
+    [ObservableProperty]
     private StockIssueDto? _selectedIssue;
 
     public ObservableCollection<ProductDto> Products { get; } = [];
+
+    public ObservableCollection<DraftPoLine> DraftPoLines { get; } = [];
+    public ObservableCollection<PurchaseOrderDto> PurchaseOrders { get; } = [];
+    public ObservableCollection<PurchaseOrderDto> ApprovedPurchaseOrders { get; } = [];
 
     public ObservableCollection<DraftReceiptLine> DraftReceiptLines { get; } = [];
     public ObservableCollection<StockReceiptDto> Receipts { get; } = [];
@@ -102,20 +149,30 @@ public sealed partial class InventoryViewModel : ObservableObject
 
     public IReadOnlyList<StockIssueType> IssueTypes { get; } = Enum.GetValues<StockIssueType>();
 
+    public decimal DraftPoTotal => DraftPoLines.Sum(x => x.LineTotal);
     public decimal DraftReceiptTotal => DraftReceiptLines.Sum(x => x.LineTotal);
     public decimal DraftIssueTotal => DraftIssueLines.Sum(x => x.LineTotal);
 
     public bool CanReadReceipts => _session.HasReadAccess(AppFunction.STOCK_RECEIPT);
     public bool CanCreateReceipts => _session.HasExecuteAccess(AppFunction.STOCK_RECEIPT);
+    public bool CanApprovePo => _session.HasAccountableAccess(AppFunction.STOCK_RECEIPT);
     public bool CanReadChecks => _session.HasReadAccess(AppFunction.STOCK_CHECK);
     public bool CanCreateChecks => _session.HasAccountableAccess(AppFunction.STOCK_CHECK);
     public bool CanReadIssues => _session.HasReadAccess(AppFunction.STOCK_ISSUE);
     public bool CanCreateIssues => _session.HasExecuteAccess(AppFunction.STOCK_ISSUE);
 
-    public InventoryViewModel(IInventoryService inventoryService, IProductService productService, SessionContext session)
+    public bool CanApproveSelectedPo => CanApprovePo && SelectedPurchaseOrder?.Status == PurchaseOrderStatus.DRAFT;
+    public bool CanCancelSelectedPo => CanApprovePo && SelectedPurchaseOrder is { Status: PurchaseOrderStatus.DRAFT or PurchaseOrderStatus.APPROVED };
+
+    public InventoryViewModel(
+        IInventoryService inventoryService,
+        IProductService productService,
+        IStoreSettingsService storeSettingsService,
+        SessionContext session)
     {
         _inventoryService = inventoryService;
         _productService = productService;
+        _storeSettingsService = storeSettingsService;
         _session = session;
     }
 
@@ -124,10 +181,20 @@ public sealed partial class InventoryViewModel : ObservableObject
         ErrorMessage = null;
         var errors = new List<string>();
 
+        try
+        {
+            _storeInfo = (await _storeSettingsService.GetAsync()).ToStoreInfo();
+        }
+        catch (AppException)
+        {
+            _storeInfo = StoreConfig.Default;
+        }
+
         if (_session.HasReadAccess(AppFunction.PRODUCT_CATALOG))
         {
             try
             {
+                var prevPoProdId = PoSelectedProduct?.Id;
                 var prevReceiptProdId = ReceiptSelectedProduct?.Id;
                 var prevCheckProdId = CheckSelectedProduct?.Id;
                 var prevIssueProdId = IssueSelectedProduct?.Id;
@@ -136,6 +203,7 @@ public sealed partial class InventoryViewModel : ObservableObject
                 Products.Clear();
                 foreach (var p in prods) Products.Add(p);
 
+                PoSelectedProduct = Products.FirstOrDefault(p => p.Id == prevPoProdId) ?? Products.FirstOrDefault();
                 ReceiptSelectedProduct = Products.FirstOrDefault(p => p.Id == prevReceiptProdId) ?? Products.FirstOrDefault();
                 CheckSelectedProduct = Products.FirstOrDefault(p => p.Id == prevCheckProdId) ?? Products.FirstOrDefault();
                 IssueSelectedProduct = Products.FirstOrDefault(p => p.Id == prevIssueProdId) ?? Products.FirstOrDefault();
@@ -150,6 +218,20 @@ public sealed partial class InventoryViewModel : ObservableObject
         {
             try
             {
+                var prevPoId = SelectedPurchaseOrder?.Id;
+                var pos = await _inventoryService.GetPurchaseOrdersAsync();
+                PurchaseOrders.Clear();
+                ApprovedPurchaseOrders.Clear();
+                foreach (var po in pos)
+                {
+                    PurchaseOrders.Add(po);
+                    if (po.Status == PurchaseOrderStatus.APPROVED)
+                    {
+                        ApprovedPurchaseOrders.Add(po);
+                    }
+                }
+                SelectedPurchaseOrder = PurchaseOrders.FirstOrDefault(x => x.Id == prevPoId) ?? PurchaseOrders.FirstOrDefault();
+
                 var receipts = await _inventoryService.GetReceiptsAsync();
                 Receipts.Clear();
                 foreach (var r in receipts) Receipts.Add(r);
@@ -197,6 +279,36 @@ public sealed partial class InventoryViewModel : ObservableObject
         }
     }
 
+    partial void OnPoSelectedProductChanged(ProductDto? value)
+    {
+        if (value is not null) PoEstimatedCost = value.CostPrice;
+    }
+
+    partial void OnSelectedPurchaseOrderChanged(PurchaseOrderDto? value)
+    {
+        OnPropertyChanged(nameof(CanApproveSelectedPo));
+        OnPropertyChanged(nameof(CanCancelSelectedPo));
+    }
+
+    partial void OnSelectedReceiptPoChanged(PurchaseOrderDto? value)
+    {
+        if (value is null) return;
+        SupplierName = value.SupplierName;
+        ReceiptNote = $"Nhập theo đơn đặt {value.OrderCode}";
+        DraftReceiptLines.Clear();
+        foreach (var item in value.Items)
+        {
+            DraftReceiptLines.Add(new DraftReceiptLine(
+                item.ProductId,
+                item.Sku,
+                item.ProductName,
+                item.Unit,
+                item.OrderedQty,
+                item.EstimatedUnitCost));
+        }
+        OnPropertyChanged(nameof(DraftReceiptTotal));
+    }
+
     partial void OnReceiptSelectedProductChanged(ProductDto? value)
     {
         if (value is not null) ReceiptUnitCost = value.CostPrice;
@@ -207,7 +319,141 @@ public sealed partial class InventoryViewModel : ObservableObject
         if (value is not null) CheckActualQty = value.StockQty;
     }
 
+    // --- BM02 Commands ---
+    [RelayCommand]
+    public void LoadLowStockIntoPo()
+    {
+        ErrorMessage = null;
+        var lowStock = Products.Where(p => p.StockQty <= p.MinStock).ToList();
+        if (lowStock.Count == 0)
+        {
+            StatusMessage = "Hiện không có mặt hàng nào dưới định mức tồn tối thiểu.";
+            return;
+        }
+
+        DraftPoLines.Clear();
+        foreach (var p in lowStock)
+        {
+            var suggestedQty = Math.Max(10, (p.MinStock * 2) - p.StockQty);
+            DraftPoLines.Add(new DraftPoLine(p.Id, p.Sku, p.Name, p.Unit, suggestedQty, p.CostPrice));
+        }
+        OnPropertyChanged(nameof(DraftPoTotal));
+        StatusMessage = $"Đã nạp {lowStock.Count} mặt hàng sắp hết vào Đơn đặt nhập (BM02).";
+    }
+
+    [RelayCommand]
+    public void AddPoLine()
+    {
+        ErrorMessage = null;
+        if (PoSelectedProduct is null) return;
+        if (PoQty <= 0)
+        {
+            ErrorMessage = "Số lượng đặt phải > 0";
+            return;
+        }
+        if (PoEstimatedCost < 0)
+        {
+            ErrorMessage = "Đơn giá dự kiến phải >= 0";
+            return;
+        }
+
+        DraftPoLines.Add(new DraftPoLine(
+            PoSelectedProduct.Id,
+            PoSelectedProduct.Sku,
+            PoSelectedProduct.Name,
+            PoSelectedProduct.Unit,
+            PoQty,
+            PoEstimatedCost));
+        OnPropertyChanged(nameof(DraftPoTotal));
+    }
+
+    [RelayCommand]
+    private void RemovePoLine(DraftPoLine? line)
+    {
+        if (line is null) return;
+        DraftPoLines.Remove(line);
+        OnPropertyChanged(nameof(DraftPoTotal));
+    }
+
+    [RelayCommand]
+    private async Task SavePoAsync()
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        try
+        {
+            var req = new CreatePurchaseOrderRequest(
+                PoSupplierName,
+                string.IsNullOrWhiteSpace(PoExpectedDate) ? null : PoExpectedDate.Trim(),
+                PoNote,
+                DraftPoLines.Select(l => new CreatePurchaseOrderItemInput(l.ProductId, l.OrderedQty, l.EstimatedUnitCost)).ToList());
+
+            var created = await _inventoryService.CreatePurchaseOrderAsync(req);
+            DraftPoLines.Clear();
+            PoSupplierName = string.Empty;
+            PoExpectedDate = string.Empty;
+            PoNote = string.Empty;
+            OnPropertyChanged(nameof(DraftPoTotal));
+            StatusMessage = $"Đã lập Đơn đặt nhập hàng {created.OrderCode} (Trạng thái: Nháp)";
+            await LoadAsync();
+        }
+        catch (AppException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ApprovePoAsync()
+    {
+        if (SelectedPurchaseOrder is null) return;
+        ErrorMessage = null;
+        StatusMessage = null;
+        try
+        {
+            var updated = await _inventoryService.UpdatePurchaseOrderStatusAsync(SelectedPurchaseOrder.Id, PurchaseOrderStatus.APPROVED);
+            StatusMessage = $"Đã duyệt Đơn đặt {updated.OrderCode} (APPROVED)";
+            await LoadAsync();
+        }
+        catch (AppException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task CancelPoAsync()
+    {
+        if (SelectedPurchaseOrder is null) return;
+        ErrorMessage = null;
+        StatusMessage = null;
+        try
+        {
+            var updated = await _inventoryService.UpdatePurchaseOrderStatusAsync(SelectedPurchaseOrder.Id, PurchaseOrderStatus.CANCELLED);
+            StatusMessage = $"Đã hủy Đơn đặt {updated.OrderCode}";
+            await LoadAsync();
+        }
+        catch (AppException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void ExportPoHtml()
+    {
+        if (SelectedPurchaseOrder is null) return;
+        var html = DocumentExportHelper.ExportPurchaseOrderHtml(SelectedPurchaseOrder, _storeInfo);
+        SaveExportedHtml("BM02", SelectedPurchaseOrder.OrderCode, html);
+    }
+
     // --- BM03 Commands ---
+    [RelayCommand]
+    private void ClearReceiptPoSelection()
+    {
+        SelectedReceiptPo = null;
+    }
+
     [RelayCommand]
     public void AddReceiptLine()
     {
@@ -252,20 +498,30 @@ public sealed partial class InventoryViewModel : ObservableObject
             var req = new CreateStockReceiptRequest(
                 SupplierName,
                 ReceiptNote,
-                DraftReceiptLines.Select(l => new CreateStockReceiptItemInput(l.ProductId, l.Quantity, l.UnitCost)).ToList());
+                DraftReceiptLines.Select(l => new CreateStockReceiptItemInput(l.ProductId, l.Quantity, l.UnitCost)).ToList(),
+                PurchaseOrderId: SelectedReceiptPo?.Id);
 
             var created = await _inventoryService.CreateReceiptAsync(req);
             DraftReceiptLines.Clear();
+            SelectedReceiptPo = null;
             SupplierName = string.Empty;
             ReceiptNote = string.Empty;
             OnPropertyChanged(nameof(DraftReceiptTotal));
-            StatusMessage = $"Đã lưu phiếu nhập kho {created.ReceiptCode} và cập nhật tồn kho";
+            StatusMessage = $"Đã lưu phiếu nhập kho {created.ReceiptCode} và cập nhật tồn kho / giá vốn bình quân";
             await LoadAsync();
         }
         catch (AppException ex)
         {
             ErrorMessage = ex.Message;
         }
+    }
+
+    [RelayCommand]
+    private void ExportReceiptHtml()
+    {
+        if (SelectedReceipt is null) return;
+        var html = DocumentExportHelper.ExportStockReceiptHtml(SelectedReceipt, _storeInfo);
+        SaveExportedHtml("BM03", SelectedReceipt.ReceiptCode, html);
     }
 
     // --- BM04 Commands ---
@@ -324,6 +580,14 @@ public sealed partial class InventoryViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    private void ExportCheckHtml()
+    {
+        if (SelectedCheck is null) return;
+        var html = DocumentExportHelper.ExportStockCheckHtml(SelectedCheck, _storeInfo);
+        SaveExportedHtml("BM04", SelectedCheck.CheckCode, html);
+    }
+
     // --- BM05 Commands ---
     [RelayCommand]
     public void AddIssueLine()
@@ -342,7 +606,9 @@ public sealed partial class InventoryViewModel : ObservableObject
             IssueSelectedProduct.Name,
             IssueSelectedProduct.Unit,
             IssueQty,
-            IssueSelectedProduct.CostPrice));
+            IssueSelectedProduct.CostPrice,
+            IssueLineReason.Trim()));
+        IssueLineReason = string.Empty;
         OnPropertyChanged(nameof(DraftIssueTotal));
     }
 
@@ -364,10 +630,12 @@ public sealed partial class InventoryViewModel : ObservableObject
             var req = new CreateStockIssueRequest(
                 SelectedIssueType,
                 IssueNote,
-                DraftIssueLines.Select(l => new CreateStockIssueItemInput(l.ProductId, l.Quantity)).ToList());
+                DraftIssueLines.Select(l => new CreateStockIssueItemInput(l.ProductId, l.Quantity, string.IsNullOrWhiteSpace(l.Reason) ? null : l.Reason)).ToList(),
+                SupplierName: string.IsNullOrWhiteSpace(IssueSupplierName) ? null : IssueSupplierName.Trim());
 
             var created = await _inventoryService.CreateStockIssueAsync(req);
             DraftIssueLines.Clear();
+            IssueSupplierName = string.Empty;
             IssueNote = string.Empty;
             OnPropertyChanged(nameof(DraftIssueTotal));
             StatusMessage = $"Đã lưu phiếu xuất hàng {created.IssueCode} và trừ tồn kho";
@@ -376,6 +644,31 @@ public sealed partial class InventoryViewModel : ObservableObject
         catch (AppException ex)
         {
             ErrorMessage = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void ExportIssueHtml()
+    {
+        if (SelectedIssue is null) return;
+        var html = DocumentExportHelper.ExportStockIssueHtml(SelectedIssue, _storeInfo);
+        SaveExportedHtml("BM05", SelectedIssue.IssueCode, html);
+    }
+
+    private void SaveExportedHtml(string formCode, string docCode, string html)
+    {
+        ErrorMessage = null;
+        try
+        {
+            var dir = Path.Combine(AppContext.BaseDirectory, "exports");
+            Directory.CreateDirectory(dir);
+            var outPath = Path.Combine(dir, $"{formCode}_{docCode}.html");
+            File.WriteAllText(outPath, html, Encoding.UTF8);
+            StatusMessage = $"Đã xuất chứng từ {formCode} ({docCode}) sẵn sàng in: {outPath}";
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Lỗi xuất chứng từ {formCode}: {ex.Message}";
         }
     }
 }

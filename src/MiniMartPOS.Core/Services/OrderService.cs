@@ -9,10 +9,17 @@ namespace MiniMartPOS.Core.Services;
 
 public interface IOrderService
 {
-    Task<IReadOnlyList<OrderDto>> GetOrdersAsync(OrderStatus? status = null, string? search = null);
+    Task<IReadOnlyList<OrderDto>> GetOrdersAsync(
+        OrderStatus? status = null,
+        string? search = null,
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
+        int page = 1,
+        int pageSize = 50);
+
     Task<OrderDto> GetOrderByIdAsync(int id);
     Task<CreateOrderResult> CreateOrderAsync(CreateOrderRequest request);
-    Task<OrderDto> CancelOrderAsync(int id);
+    Task<OrderDto> CancelOrderAsync(int id, string? cancelReason = null);
 }
 
 public sealed class OrderService : IOrderService
@@ -26,14 +33,29 @@ public sealed class OrderService : IOrderService
         _session = session;
     }
 
-    public async Task<IReadOnlyList<OrderDto>> GetOrdersAsync(OrderStatus? status = null, string? search = null)
+    public async Task<IReadOnlyList<OrderDto>> GetOrdersAsync(
+        OrderStatus? status = null,
+        string? search = null,
+        DateTime? fromDate = null,
+        DateTime? toDate = null,
+        int page = 1,
+        int pageSize = 50)
     {
         _session.RequireRead(AppFunction.ORDER_HISTORY);
+        if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
+        {
+            throw AppException.BadRequest("Ngày bắt đầu không được lớn hơn ngày kết thúc");
+        }
+
+        var safePage = Math.Max(1, page);
+        var safePageSize = Math.Clamp(pageSize, 1, 200);
+
         await using var db = await _dbFactory.CreateDbContextAsync().ConfigureAwait(false);
 
         var query = db.Orders.AsNoTracking()
             .Include(o => o.Cashier)
             .Include(o => o.Customer)
+            .Include(o => o.Canceller)
             .Include(o => o.Items)
             .ThenInclude(i => i.Product)
             .AsQueryable();
@@ -41,6 +63,18 @@ public sealed class OrderService : IOrderService
         if (status.HasValue)
         {
             query = query.Where(o => o.Status == status.Value);
+        }
+
+        if (fromDate.HasValue)
+        {
+            var fromStr = fromDate.Value.Date.ToString("yyyy-MM-dd 00:00:00");
+            query = query.Where(o => string.Compare(o.CreatedAt, fromStr) >= 0);
+        }
+
+        if (toDate.HasValue)
+        {
+            var toStr = toDate.Value.Date.ToString("yyyy-MM-dd 23:59:59");
+            query = query.Where(o => string.Compare(o.CreatedAt, toStr) <= 0);
         }
 
         var term = search?.Trim();
@@ -54,7 +88,8 @@ public sealed class OrderService : IOrderService
 
         var orders = await query
             .OrderByDescending(o => o.Id)
-            .Take(100)
+            .Skip((safePage - 1) * safePageSize)
+            .Take(safePageSize)
             .ToListAsync()
             .ConfigureAwait(false);
 
@@ -134,7 +169,7 @@ public sealed class OrderService : IOrderService
                 .ToDictionaryAsync(p => p.Id)
                 .ConfigureAwait(false);
 
-            var resolvedItems = new List<(Product Product, int Quantity, decimal UnitPrice, decimal LineTotal)>();
+            var resolvedItems = new List<(Product Product, int Quantity, decimal UnitPrice, decimal UnitCost, decimal LineTotal)>();
             decimal subtotal = 0m;
 
             foreach (var productId in productOrder)
@@ -152,9 +187,10 @@ public sealed class OrderService : IOrderService
                 }
 
                 var unitPrice = Math.Round(prod.SalePrice, 0, MidpointRounding.AwayFromZero);
+                var unitCost = Math.Round(prod.CostPrice, 0, MidpointRounding.AwayFromZero);
                 var lineTotal = Math.Round(unitPrice * quantity, 0, MidpointRounding.AwayFromZero);
                 subtotal += lineTotal;
-                resolvedItems.Add((prod, quantity, unitPrice, lineTotal));
+                resolvedItems.Add((prod, quantity, unitPrice, unitCost, lineTotal));
             }
 
             var discountAmount = Math.Round(request.DiscountAmount, 0, MidpointRounding.AwayFromZero);
@@ -179,6 +215,16 @@ public sealed class OrderService : IOrderService
                 : 0m;
             var orderCode = await GenerateOrderCodeAsync(db).ConfigureAwait(false);
 
+            var pointsEarned = 0;
+            if (customer is not null)
+            {
+                pointsEarned = (int)Math.Floor(totalAmount / 10_000m);
+                if (pointsEarned > 0)
+                {
+                    customer.Points += pointsEarned;
+                }
+            }
+
             var order = new Order
             {
                 OrderCode = orderCode,
@@ -192,11 +238,12 @@ public sealed class OrderService : IOrderService
                 AmountPaid = amountPaid,
                 ChangeAmount = changeAmount,
                 Status = OrderStatus.COMPLETED,
+                PointsEarned = pointsEarned,
                 Note = (request.Note ?? string.Empty).Trim(),
                 CreatedAt = VietnamClock.NowTimestamp,
             };
 
-            foreach (var (prod, quantity, unitPrice, lineTotal) in resolvedItems)
+            foreach (var (prod, quantity, unitPrice, unitCost, lineTotal) in resolvedItems)
             {
                 order.Items.Add(new OrderItem
                 {
@@ -204,19 +251,10 @@ public sealed class OrderService : IOrderService
                     ProductName = prod.Name,
                     Quantity = quantity,
                     UnitPrice = unitPrice,
+                    UnitCost = unitCost,
                     LineTotal = lineTotal,
                 });
                 prod.StockQty -= quantity;
-            }
-
-            var pointsEarned = 0;
-            if (customer is not null)
-            {
-                pointsEarned = (int)Math.Floor(totalAmount / 10_000m);
-                if (pointsEarned > 0)
-                {
-                    customer.Points += pointsEarned;
-                }
             }
 
             db.Orders.Add(order);
@@ -228,9 +266,9 @@ public sealed class OrderService : IOrderService
         }).ConfigureAwait(false);
     }
 
-    public async Task<OrderDto> CancelOrderAsync(int id)
+    public async Task<OrderDto> CancelOrderAsync(int id, string? cancelReason = null)
     {
-        _session.RequireAccountable(AppFunction.ORDER_CANCEL);
+        var actor = _session.RequireAccountable(AppFunction.ORDER_CANCEL);
         if (id <= 0)
         {
             throw AppException.BadRequest("ID hóa đơn không hợp lệ");
@@ -267,22 +305,21 @@ public sealed class OrderService : IOrderService
                 }
             }
 
-            if (order.CustomerId.HasValue)
+            if (order.CustomerId.HasValue && order.PointsEarned > 0)
             {
                 var customer = await db.Customers
                     .FirstOrDefaultAsync(c => c.Id == order.CustomerId.Value)
                     .ConfigureAwait(false);
                 if (customer is not null)
                 {
-                    var pointsToDeduct = (int)Math.Floor(order.TotalAmount / 10_000m);
-                    if (pointsToDeduct > 0)
-                    {
-                        customer.Points = Math.Max(0, customer.Points - pointsToDeduct);
-                    }
+                    customer.Points = Math.Max(0, customer.Points - order.PointsEarned);
                 }
             }
 
             order.Status = OrderStatus.CANCELLED;
+            order.CancelledBy = actor.Id;
+            order.CancelledAt = VietnamClock.Now;
+            order.CancelReason = string.IsNullOrWhiteSpace(cancelReason) ? null : cancelReason.Trim();
             await db.SaveChangesAsync().ConfigureAwait(false);
 
             return await LoadOrderDetailAsync(db, order.Id).ConfigureAwait(false)
@@ -318,6 +355,7 @@ public sealed class OrderService : IOrderService
         var order = await db.Orders.AsNoTracking()
             .Include(o => o.Cashier)
             .Include(o => o.Customer)
+            .Include(o => o.Canceller)
             .Include(o => o.Items)
             .ThenInclude(i => i.Product)
             .FirstOrDefaultAsync(o => o.Id == orderId)
@@ -339,7 +377,8 @@ public sealed class OrderService : IOrderService
                 i.Product?.Unit ?? string.Empty,
                 i.Quantity,
                 i.UnitPrice,
-                i.LineTotal))
+                i.LineTotal,
+                i.UnitCost))
             .ToList();
 
         return new OrderDto(
@@ -361,6 +400,11 @@ public sealed class OrderService : IOrderService
             o.Note,
             o.CreatedAt,
             items.Sum(i => i.Quantity),
-            items);
+            items,
+            o.PointsEarned,
+            o.CancelledBy,
+            o.Canceller?.FullName,
+            o.CancelledAt,
+            o.CancelReason);
     }
 }

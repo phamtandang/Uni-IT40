@@ -16,6 +16,11 @@ public sealed class Order
     public decimal AmountPaid { get; set; }
     public decimal ChangeAmount { get; set; }
     public OrderStatus Status { get; set; } = OrderStatus.COMPLETED;
+    public int PointsEarned { get; set; }
+    public int? CancelledBy { get; set; }
+    public User? Canceller { get; set; }
+    public DateTime? CancelledAt { get; set; }
+    public string? CancelReason { get; set; }
     public string Note { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
     public List<OrderItem> Items { get; set; } = [];
@@ -31,6 +36,37 @@ public sealed class OrderItem
     public string ProductName { get; set; } = string.Empty;
     public int Quantity { get; set; }
     public decimal UnitPrice { get; set; }
+    public decimal UnitCost { get; set; }
+    public decimal LineTotal { get; set; }
+}
+
+public sealed class PurchaseOrder
+{
+    public int Id { get; set; }
+    public string OrderCode { get; set; } = string.Empty;
+    public string SupplierName { get; set; } = string.Empty;
+    public string? ExpectedDeliveryDate { get; set; }
+    public string Note { get; set; } = string.Empty;
+    public PurchaseOrderStatus Status { get; set; } = PurchaseOrderStatus.DRAFT;
+    public decimal TotalEstimatedAmount { get; set; }
+    public int CreatedBy { get; set; }
+    public User? Creator { get; set; }
+    public string CreatedAt { get; set; } = string.Empty;
+    public List<PurchaseOrderItem> Items { get; set; } = [];
+}
+
+public sealed class PurchaseOrderItem
+{
+    public int Id { get; set; }
+    public int PurchaseOrderId { get; set; }
+    public PurchaseOrder? PurchaseOrder { get; set; }
+    public int ProductId { get; set; }
+    public Product? Product { get; set; }
+    public string ProductName { get; set; } = string.Empty;
+    public string Sku { get; set; } = string.Empty;
+    public string Unit { get; set; } = string.Empty;
+    public int OrderedQty { get; set; }
+    public decimal EstimatedUnitCost { get; set; }
     public decimal LineTotal { get; set; }
 }
 
@@ -40,6 +76,9 @@ public sealed class StockReceipt
     public string ReceiptCode { get; set; } = string.Empty;
     public int CreatedBy { get; set; }
     public User? Creator { get; set; }
+    public int? PurchaseOrderId { get; set; }
+    public PurchaseOrder? PurchaseOrder { get; set; }
+    public string? PurchaseOrderCode { get; set; }
     public string SupplierName { get; set; } = string.Empty;
     public decimal TotalCost { get; set; }
     public string Note { get; set; } = string.Empty;
@@ -90,6 +129,7 @@ public sealed class StockIssue
     public int CreatedBy { get; set; }
     public User? Creator { get; set; }
     public StockIssueType IssueType { get; set; } = StockIssueType.EXPIRED;
+    public string? SupplierName { get; set; }
     public decimal TotalCost { get; set; }
     public string Note { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
@@ -106,4 +146,5 @@ public sealed class StockIssueItem
     public int Quantity { get; set; }
     public decimal UnitCost { get; set; }
     public decimal LineTotal { get; set; }
+    public string? Reason { get; set; }
 }

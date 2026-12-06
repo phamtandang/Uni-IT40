@@ -260,4 +260,56 @@ public sealed class AuthTests
             ctx.Auth.ResetUserRaciToRoleDefaultsAsync(999999));
         Assert.Equal(403, forbidEx.StatusCode);
     }
+
+    [Fact]
+    public async Task TC47_Auth_ResignedLoginReturns403_AndValidLoginResetsFailedCount()
+    {
+        await using var ctx = new TestContext();
+
+        // 2 wrong attempts -> FailedLoginCount = 2, then valid login resets to 0
+        for (int i = 0; i < 2; i++)
+        {
+            var err = await Assert.ThrowsAsync<AppException>(() => ctx.Auth.LoginAsync("thungan1", "wrong"));
+            Assert.Equal(401, err.StatusCode);
+        }
+
+        var loggedIn = await ctx.Auth.LoginAsync("thungan1", "123456");
+        Assert.Equal(0, loggedIn.FailedLoginCount);
+
+        // Admin marks thungan1 as RESIGNED -> subsequent login must throw 403
+        await ctx.Auth.LoginAsync("admin", "admin123");
+        await ctx.Auth.UpdateUserAsync(loggedIn.Id, new UpdateUserRequest(Status: UserStatus.RESIGNED));
+        ctx.Auth.Logout();
+
+        var resignedLoginEx = await Assert.ThrowsAsync<AppException>(() =>
+            ctx.Auth.LoginAsync("thungan1", "123456"));
+        Assert.Equal(403, resignedLoginEx.StatusCode);
+    }
+
+    [Fact]
+    public async Task TC48_Auth_ChangePasswordEdgeCases_AndPasswordHasherMalformedHashes()
+    {
+        await using var ctx = new TestContext();
+        await ctx.Auth.LoginAsync("thungan1", "123456");
+
+        // Wrong current password -> 401
+        var wrongOld = await Assert.ThrowsAsync<AppException>(() =>
+            ctx.Auth.ChangePasswordAsync("sai_mk", "newpass123"));
+        Assert.Equal(401, wrongOld.StatusCode);
+
+        // Short new password -> 400
+        var shortNew = await Assert.ThrowsAsync<AppException>(() =>
+            ctx.Auth.ChangePasswordAsync("123456", "123"));
+        Assert.Equal(400, shortNew.StatusCode);
+
+        // Same password as current -> 400
+        var samePw = await Assert.ThrowsAsync<AppException>(() =>
+            ctx.Auth.ChangePasswordAsync("123456", "123456"));
+        Assert.Equal(400, samePw.StatusCode);
+
+        // PasswordHasher safely returns false on empty/malformed hashes
+        Assert.False(PasswordHasher.VerifyPassword("123456", ""));
+        Assert.False(PasswordHasher.VerifyPassword("123456", "not-a-valid-hash"));
+        Assert.False(PasswordHasher.VerifyPassword("123456", "pbkdf2$100000$badbase64$badbase64"));
+    }
 }

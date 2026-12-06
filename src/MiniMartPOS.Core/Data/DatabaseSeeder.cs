@@ -17,6 +17,8 @@ public static class DatabaseSeeder
 {
     public static SeedStats Seed(MiniMartDbContext db)
     {
+        EnsureDefaultStoreSetting(db);
+
         if (db.Users.Any())
         {
             return new SeedStats(
@@ -182,6 +184,45 @@ public static class DatabaseSeeder
         db.Customers.AddRange(customers);
         db.SaveChanges();
 
+        // Đơn đặt / đề nghị nhập hàng mẫu (BM02)
+        var su003Seed = prodBySku["SU003"];
+        var bk003Seed = prodBySku["BK003"];
+        var samplePo = new PurchaseOrder
+        {
+            OrderCode = $"DN{todayCode}-0001",
+            SupplierName = "Công ty Phân phối FMCG Đà Nẵng",
+            ExpectedDeliveryDate = VietnamClock.Now.AddDays(2).ToString("yyyy-MM-dd"),
+            Note = "Đề nghị nhập bổ sung nhóm sữa chua và bánh ChocoPie dưới ngưỡng tồn tối thiểu",
+            Status = PurchaseOrderStatus.APPROVED,
+            TotalEstimatedAmount = 12 * su003Seed.CostPrice + 10 * bk003Seed.CostPrice,
+            CreatedBy = warehouse.Id,
+            CreatedAt = nowText,
+            Items =
+            [
+                new PurchaseOrderItem
+                {
+                    ProductId = su003Seed.Id,
+                    ProductName = su003Seed.Name,
+                    Sku = su003Seed.Sku,
+                    Unit = su003Seed.Unit,
+                    OrderedQty = 12,
+                    EstimatedUnitCost = su003Seed.CostPrice,
+                    LineTotal = 12 * su003Seed.CostPrice
+                },
+                new PurchaseOrderItem
+                {
+                    ProductId = bk003Seed.Id,
+                    ProductName = bk003Seed.Name,
+                    Sku = bk003Seed.Sku,
+                    Unit = bk003Seed.Unit,
+                    OrderedQty = 10,
+                    EstimatedUnitCost = bk003Seed.CostPrice,
+                    LineTotal = 10 * bk003Seed.CostPrice
+                }
+            ]
+        };
+        db.PurchaseOrders.Add(samplePo);
+
         // Phiếu nhập kho mẫu (BM03)
         var receipt = new StockReceipt
         {
@@ -214,13 +255,14 @@ public static class DatabaseSeeder
             AmountPaid = 150000m,
             ChangeAmount = 150000m - o1Subtotal,
             Status = OrderStatus.COMPLETED,
+            PointsEarned = (int)Math.Floor(o1Subtotal / 10_000m),
             Note = "Khách quen thanh toán tiền mặt",
             CreatedAt = nowText,
             Items =
             [
-                new OrderItem { ProductId = prodBySku["SU001"].Id, ProductName = prodBySku["SU001"].Name, Quantity = 2, UnitPrice = prodBySku["SU001"].SalePrice, LineTotal = 2 * prodBySku["SU001"].SalePrice },
-                new OrderItem { ProductId = prodBySku["BK001"].Id, ProductName = prodBySku["BK001"].Name, Quantity = 1, UnitPrice = prodBySku["BK001"].SalePrice, LineTotal = prodBySku["BK001"].SalePrice },
-                new OrderItem { ProductId = prodBySku["DU002"].Id, ProductName = prodBySku["DU002"].Name, Quantity = 3, UnitPrice = prodBySku["DU002"].SalePrice, LineTotal = 3 * prodBySku["DU002"].SalePrice },
+                new OrderItem { ProductId = prodBySku["SU001"].Id, ProductName = prodBySku["SU001"].Name, Quantity = 2, UnitPrice = prodBySku["SU001"].SalePrice, UnitCost = prodBySku["SU001"].CostPrice, LineTotal = 2 * prodBySku["SU001"].SalePrice },
+                new OrderItem { ProductId = prodBySku["BK001"].Id, ProductName = prodBySku["BK001"].Name, Quantity = 1, UnitPrice = prodBySku["BK001"].SalePrice, UnitCost = prodBySku["BK001"].CostPrice, LineTotal = prodBySku["BK001"].SalePrice },
+                new OrderItem { ProductId = prodBySku["DU002"].Id, ProductName = prodBySku["DU002"].Name, Quantity = 3, UnitPrice = prodBySku["DU002"].SalePrice, UnitCost = prodBySku["DU002"].CostPrice, LineTotal = 3 * prodBySku["DU002"].SalePrice },
             ]
         };
 
@@ -240,12 +282,13 @@ public static class DatabaseSeeder
             AmountPaid = o2Total,
             ChangeAmount = 0m,
             Status = OrderStatus.COMPLETED,
+            PointsEarned = (int)Math.Floor(o2Total / 10_000m),
             Note = "Khách chuyển khoản QR ngân hàng",
             CreatedAt = nowText,
             Items =
             [
-                new OrderItem { ProductId = prodBySku["TP002"].Id, ProductName = prodBySku["TP002"].Name, Quantity = 1, UnitPrice = prodBySku["TP002"].SalePrice, LineTotal = prodBySku["TP002"].SalePrice },
-                new OrderItem { ProductId = prodBySku["TP003"].Id, ProductName = prodBySku["TP003"].Name, Quantity = 1, UnitPrice = prodBySku["TP003"].SalePrice, LineTotal = prodBySku["TP003"].SalePrice },
+                new OrderItem { ProductId = prodBySku["TP002"].Id, ProductName = prodBySku["TP002"].Name, Quantity = 1, UnitPrice = prodBySku["TP002"].SalePrice, UnitCost = prodBySku["TP002"].CostPrice, LineTotal = prodBySku["TP002"].SalePrice },
+                new OrderItem { ProductId = prodBySku["TP003"].Id, ProductName = prodBySku["TP003"].Name, Quantity = 1, UnitPrice = prodBySku["TP003"].SalePrice, UnitCost = prodBySku["TP003"].CostPrice, LineTotal = prodBySku["TP003"].SalePrice },
             ]
         };
 
@@ -263,12 +306,13 @@ public static class DatabaseSeeder
             AmountPaid = o3Subtotal,
             ChangeAmount = 0m,
             Status = OrderStatus.COMPLETED,
+            PointsEarned = (int)Math.Floor(o3Subtotal / 10_000m),
             Note = "Thanh toán qua QR Ví MoMo",
             CreatedAt = nowText,
             Items =
             [
-                new OrderItem { ProductId = prodBySku["HM001"].Id, ProductName = prodBySku["HM001"].Name, Quantity = 1, UnitPrice = prodBySku["HM001"].SalePrice, LineTotal = prodBySku["HM001"].SalePrice },
-                new OrderItem { ProductId = prodBySku["GD001"].Id, ProductName = prodBySku["GD001"].Name, Quantity = 2, UnitPrice = prodBySku["GD001"].SalePrice, LineTotal = 2 * prodBySku["GD001"].SalePrice },
+                new OrderItem { ProductId = prodBySku["HM001"].Id, ProductName = prodBySku["HM001"].Name, Quantity = 1, UnitPrice = prodBySku["HM001"].SalePrice, UnitCost = prodBySku["HM001"].CostPrice, LineTotal = prodBySku["HM001"].SalePrice },
+                new OrderItem { ProductId = prodBySku["GD001"].Id, ProductName = prodBySku["GD001"].Name, Quantity = 2, UnitPrice = prodBySku["GD001"].SalePrice, UnitCost = prodBySku["GD001"].CostPrice, LineTotal = 2 * prodBySku["GD001"].SalePrice },
             ]
         };
         db.Orders.AddRange(o1, o2, o3);
@@ -311,7 +355,8 @@ public static class DatabaseSeeder
                     ProductId = su003.Id,
                     Quantity = 1,
                     UnitCost = su003.CostPrice,
-                    LineTotal = su003.CostPrice
+                    LineTotal = su003.CostPrice,
+                    Reason = "Cận hạn sử dụng 2 ngày"
                 }
             ]
         };
@@ -327,5 +372,36 @@ public static class DatabaseSeeder
             Customers: customers.Length,
             Orders: 3,
             Receipts: 1);
+    }
+
+    public static StoreSetting CreateDefaultStoreSetting()
+    {
+        var def = StoreConfig.Default;
+        var pay = def.PaymentAccounts;
+        return new StoreSetting
+        {
+            Id = 1,
+            StoreName = def.Name,
+            BusinessType = def.BusinessType,
+            Address = def.Address,
+            Hotline = def.Hotline,
+            BankName = pay.BankName,
+            BankCode = pay.BankCode,
+            BankBin = pay.BankBin,
+            BankAccount = pay.BankAccount,
+            BankAccountName = pay.BankAccountName,
+            MomoPhone = pay.MomoPhone,
+            MomoName = pay.MomoName,
+            UpdatedAt = VietnamClock.NowTimestamp
+        };
+    }
+
+    private static void EnsureDefaultStoreSetting(MiniMartDbContext db)
+    {
+        if (!db.StoreSettings.Any(s => s.Id == 1))
+        {
+            db.StoreSettings.Add(CreateDefaultStoreSetting());
+            db.SaveChanges();
+        }
     }
 }

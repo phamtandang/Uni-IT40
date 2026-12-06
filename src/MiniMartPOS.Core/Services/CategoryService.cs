@@ -10,6 +10,8 @@ public interface ICategoryService
 {
     Task<IReadOnlyList<CategoryDto>> GetAllAsync();
     Task<CategoryDto> CreateAsync(string name, string description = "");
+    Task<CategoryDto> UpdateAsync(int id, SaveCategoryRequest request);
+    Task DeleteAsync(int id);
 }
 
 public sealed class CategoryService : ICategoryService
@@ -69,5 +71,58 @@ public sealed class CategoryService : ICategoryService
         db.Categories.Add(entity);
         await db.SaveChangesAsync().ConfigureAwait(false);
         return new CategoryDto(entity.Id, entity.Name, entity.Description, 0);
+    }
+
+    public async Task<CategoryDto> UpdateAsync(int id, SaveCategoryRequest request)
+    {
+        _session.RequireExecute(AppFunction.PRODUCT_CATALOG);
+        if (id <= 0) throw AppException.BadRequest("ID danh mục không hợp lệ");
+
+        var cleanName = (request.Name ?? string.Empty).Trim();
+        var cleanDesc = (request.Description ?? string.Empty).Trim();
+        if (cleanName.Length < 2)
+        {
+            throw AppException.BadRequest("Tên danh mục phải có ít nhất 2 ký tự");
+        }
+
+        await using var db = await _dbFactory.CreateDbContextAsync().ConfigureAwait(false);
+        var existing = await db.Categories.FirstOrDefaultAsync(c => c.Id == id).ConfigureAwait(false)
+            ?? throw AppException.NotFound("Không tìm thấy danh mục sản phẩm");
+
+        var otherNames = await db.Categories.AsNoTracking()
+            .Where(c => c.Id != id)
+            .Select(c => c.Name)
+            .ToListAsync()
+            .ConfigureAwait(false);
+
+        if (otherNames.Any(n => string.Equals(n, cleanName, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw AppException.Conflict("Tên danh mục đã tồn tại");
+        }
+
+        existing.Name = cleanName;
+        existing.Description = cleanDesc;
+        await db.SaveChangesAsync().ConfigureAwait(false);
+
+        var activeCount = await db.Products.CountAsync(p => p.CategoryId == id && p.IsActive).ConfigureAwait(false);
+        return new CategoryDto(existing.Id, existing.Name, existing.Description, activeCount);
+    }
+
+    public async Task DeleteAsync(int id)
+    {
+        _session.RequireExecute(AppFunction.PRODUCT_CATALOG);
+        if (id <= 0) throw AppException.BadRequest("ID danh mục không hợp lệ");
+
+        await using var db = await _dbFactory.CreateDbContextAsync().ConfigureAwait(false);
+        var existing = await db.Categories.FirstOrDefaultAsync(c => c.Id == id).ConfigureAwait(false)
+            ?? throw AppException.NotFound("Không tìm thấy danh mục sản phẩm");
+
+        if (await db.Products.AnyAsync(p => p.CategoryId == id).ConfigureAwait(false))
+        {
+            throw AppException.Conflict("Không thể xóa danh mục đang có sản phẩm tham chiếu");
+        }
+
+        db.Categories.Remove(existing);
+        await db.SaveChangesAsync().ConfigureAwait(false);
     }
 }

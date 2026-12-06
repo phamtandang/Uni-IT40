@@ -195,6 +195,20 @@ public sealed class LowStockBrushConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Avalonia.Data.BindingOperations.DoNothing;
 }
 
+public sealed class PurchaseOrderStatusViConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value switch
+    {
+        PurchaseOrderStatus.DRAFT => "Nháp",
+        PurchaseOrderStatus.APPROVED => "Đã duyệt",
+        PurchaseOrderStatus.RECEIVED => "Đã nhập kho",
+        PurchaseOrderStatus.CANCELLED => "Đã hủy",
+        _ => value?.ToString() ?? string.Empty
+    };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Avalonia.Data.BindingOperations.DoNothing;
+}
+
 internal static class BindingOperations
 {
     public static readonly object DoNothing = Avalonia.Data.BindingOperations.DoNothing;

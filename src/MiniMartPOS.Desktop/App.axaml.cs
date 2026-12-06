@@ -7,6 +7,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MiniMartPOS.Core.Config;
 using MiniMartPOS.Core.Data;
 using MiniMartPOS.Core.DTOs;
 using MiniMartPOS.Core.Entities;
@@ -57,6 +58,8 @@ public partial class App : Application
             services.AddTransient<IOrderService, OrderService>();
             services.AddTransient<IInventoryService, InventoryService>();
             services.AddTransient<IReportService, ReportService>();
+            services.AddTransient<IStoreSettingsService, StoreSettingsService>();
+            services.AddTransient<IDatabaseBackupService, DatabaseBackupService>();
 
             services.AddTransient<LoginViewModel>();
             services.AddTransient<ChangePasswordViewModel>();
@@ -64,6 +67,7 @@ public partial class App : Application
             services.AddTransient<PosViewModel>();
             services.AddTransient<OrdersViewModel>();
             services.AddTransient<ProductsViewModel>();
+            services.AddTransient<CustomersViewModel>();
             services.AddTransient<InventoryViewModel>();
             services.AddTransient<DashboardViewModel>();
             services.AddTransient<UsersViewModel>();
@@ -205,19 +209,26 @@ public partial class App : Application
                 await FlushUiAsync(350);
                 SaveWindowPng(mainWin, Path.Combine(outDir, "07-products-view.png"));
 
-                // 7, 8b, 8c: InventoryView across 3 Tabs (BM03, BM04, BM05)
+                // 7, 8a, 8, 8b, 8c: InventoryView across 4 Tabs (BM02, BM03, BM04, BM05)
                 await mainVm.NavigateAsync(NavSection.Inventory);
                 if (mainVm.CurrentViewModel is InventoryViewModel invVm)
                 {
-                    invVm.SelectedTabIndex = 0;
+                    invVm.SelectedTabIndex = 0; // BM02 Purchase Order
+                    invVm.PoSupplierName = "Công ty TNHH Phân phối Minh Tâm";
+                    invVm.PoExpectedDate = DateTime.Now.AddDays(2).ToString("yyyy-MM-dd");
+                    invVm.PoNote = "Đặt bổ sung nhóm hàng dưới định mức tồn";
+                    invVm.LoadLowStockIntoPo();
+                    await FlushUiAsync(350);
+                    SaveWindowPng(mainWin, Path.Combine(outDir, "08a-inventory-po-bm02.png"));
+
+                    invVm.SelectedTabIndex = 1; // BM03 Stock Receipt
                     invVm.SupplierName = "Công ty TNHH Phân phối Minh Tâm";
                     invVm.ReceiptNote = "Nhập bổ sung ca sáng";
                     invVm.AddReceiptLine();
                     await FlushUiAsync(350);
-                    var bm03Path = Path.Combine(outDir, "08-inventory-view.png");
-                    SaveWindowPng(mainWin, bm03Path);
+                    SaveWindowPng(mainWin, Path.Combine(outDir, "08-inventory-view.png"));
 
-                    invVm.SelectedTabIndex = 1;
+                    invVm.SelectedTabIndex = 2; // BM04 Stock Check
                     invVm.CheckNote = "Kiểm kê kệ đồ uống cuối ca";
                     if (invVm.Products.Count > 2)
                     {
@@ -229,12 +240,13 @@ public partial class App : Application
                     await FlushUiAsync(350);
                     SaveWindowPng(mainWin, Path.Combine(outDir, "08b-inventory-check-bm04.png"));
 
-                    invVm.SelectedTabIndex = 2;
+                    invVm.SelectedTabIndex = 3; // BM05 Stock Issue
                     invVm.IssueNote = "Xuất hủy sản phẩm cận hạn kệ B";
                     if (invVm.Products.Count > 0)
                     {
                         invVm.IssueSelectedProduct = invVm.Products[0];
                         invVm.IssueQty = 2;
+                        invVm.IssueLineReason = "Cận hạn sử dụng dưới 7 ngày";
                         invVm.AddIssueLine();
                     }
                     await FlushUiAsync(350);
@@ -250,6 +262,11 @@ public partial class App : Application
                 }
                 await FlushUiAsync(350);
                 SaveWindowPng(mainWin, Path.Combine(outDir, "09-users-raci-view.png"));
+
+                // 10: CustomersView (Full CRUD & Loyalty Points)
+                await mainVm.NavigateAsync(NavSection.Customers);
+                await FlushUiAsync(350);
+                SaveWindowPng(mainWin, Path.Combine(outDir, "10-customers-view.png"));
 
                 mainWin.Close();
             });
@@ -367,9 +384,9 @@ public partial class App : Application
         return result == true && vm.PasswordChanged;
     }
 
-    public static async Task OpenReceiptDialogAsync(OrderDto order, int pointsEarned = 0, Window? owner = null)
+    public static async Task OpenReceiptDialogAsync(OrderDto order, int pointsEarned = 0, Window? owner = null, StoreInfo? store = null)
     {
-        var vm = new ReceiptViewModel(order, pointsEarned: pointsEarned);
+        var vm = new ReceiptViewModel(order, store: store, pointsEarned: pointsEarned);
         var win = new ReceiptWindow(vm);
         if (owner is not null)
         {

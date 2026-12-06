@@ -207,6 +207,11 @@
                         </Grid>
                     </StackPanel>
 
+                    <TextBox Style="{StaticResource ModernTextBox}"
+                             Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Ghi chú hóa đơn (tùy chọn)"
+                             Margin="0,0,0,8" />
+
                     <Button Content="Thanh toán &amp; In hóa đơn (BM01)"
                             Style="{StaticResource PrimaryButton}"
                             Height="42"

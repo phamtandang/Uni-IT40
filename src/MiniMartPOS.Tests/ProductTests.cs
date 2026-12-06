@@ -74,4 +74,29 @@ public sealed class ProductTests
         Assert.Equal(5500m, ok.SalePrice);
         Assert.Equal(lavie.StockQty, ok.StockQty);
     }
+
+    [Fact]
+    public async Task TC49_Product_DuplicateBarcodeClearBarcodeAndNegativePriceGuards()
+    {
+        await using var ctx = new TestContext();
+        await ctx.Auth.LoginAsync("thukho1", "123456");
+
+        // Duplicate barcode -> 409
+        var dupBc = await Assert.ThrowsAsync<AppException>(() =>
+            ctx.Products.CreateAsync(new CreateProductRequest(1, "BC001", "8935049500112", "Trùng mã vạch", "Chai", 3000, 5000)));
+        Assert.Equal(409, dupBc.StatusCode);
+
+        // Negative prices -> 400
+        var negPrice = await Assert.ThrowsAsync<AppException>(() =>
+            ctx.Products.CreateAsync(new CreateProductRequest(1, "BC002", null, "Giá âm", "Chai", -100, 5000)));
+        Assert.Equal(400, negPrice.StatusCode);
+
+        // ClearBarcode clears barcode to null
+        var created = await ctx.Products.CreateAsync(new CreateProductRequest(
+            1, "BC003", "8930000111222", "SP Xóa Barcode", "Gói", 4000, 7000));
+        Assert.Equal("8930000111222", created.Barcode);
+
+        var cleared = await ctx.Products.UpdateAsync(created.Id, new UpdateProductRequest(ClearBarcode: true));
+        Assert.Null(cleared.Barcode);
+    }
 }

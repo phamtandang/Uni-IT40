@@ -152,16 +152,31 @@
                                 CommandParameter="{Binding SelectedProduct}" />
 
                         <Separator Margin="0,14,0,10" />
-                        <TextBlock Text="Thêm nhanh Danh mục mới" FontWeight="SemiBold" Margin="0,0,0,6" />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="8" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}" />
-                            <Button Grid.Column="2" Content="Thêm DM" Style="{StaticResource SecondaryButton}" Command="{Binding AddCategoryCommand}" />
-                        </Grid>
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock Text="Quản lý Danh mục (Thêm / Sửa / Xóa)" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Button Content="Mở / Ẩn" Style="{StaticResource SecondaryButton}" Padding="8,3" FontSize="11" HorizontalAlignment="Right"
+                                    Command="{Binding ToggleCategoryManagerCommand}" />
+                        </DockPanel>
+                        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="10"
+                                Visibility="{Binding ShowCategoryManager, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <StackPanel>
+                                <DataGrid Style="{StaticResource ModernDataGrid}" Height="125" Margin="0,0,0,8"
+                                          ItemsSource="{Binding FormCategories}" SelectedItem="{Binding SelectedCategoryForEdit}">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Danh mục" Binding="{Binding Name}" Width="*" />
+                                        <DataGridTextColumn Header="Số SP" Binding="{Binding ProductCount}" Width="55" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding NewCategoryName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Tên danh mục *" Margin="0,0,0,6" />
+                                <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding NewCategoryDescription, UpdateSourceTrigger=PropertyChanged}" ToolTip="Mô tả danh mục" Margin="0,0,0,8" />
+                                <UniformGrid Columns="3">
+                                    <Button Content="Lưu DM" Style="{StaticResource PrimaryButton}" Padding="6,6" Margin="0,0,4,0" Command="{Binding AddCategoryCommand}" />
+                                    <Button Content="Tạo mới" Style="{StaticResource SecondaryButton}" Padding="6,6" Margin="2,0,2,0" Command="{Binding ResetCategoryFormCommand}" />
+                                    <Button Content="Xóa DM" Style="{StaticResource DangerButton}" Padding="6,6" Margin="4,0,0,0"
+                                            IsEnabled="{Binding IsEditingCategory}" Command="{Binding DeleteCategoryCommand}" CommandParameter="{Binding SelectedCategoryForEdit}" />
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

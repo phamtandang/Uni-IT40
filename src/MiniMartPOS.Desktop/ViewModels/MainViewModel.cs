@@ -13,6 +13,7 @@ public enum NavSection
     Pos,
     Orders,
     Products,
+    Customers,
     Inventory,
     Dashboard,
     Users
@@ -39,6 +40,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool CanAccessPos => _session.HasExecuteAccess(AppFunction.POS_SALES);
     public bool CanAccessOrders => _session.HasReadAccess(AppFunction.ORDER_HISTORY);
     public bool CanAccessProducts => _session.HasReadAccess(AppFunction.PRODUCT_CATALOG);
+    public bool CanAccessCustomers => _session.HasReadAccess(AppFunction.CUSTOMER_LOYALTY);
     public bool CanAccessInventory =>
         _session.HasReadAccess(AppFunction.STOCK_RECEIPT) ||
         _session.HasReadAccess(AppFunction.STOCK_CHECK) ||
@@ -50,6 +52,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsPosActive => ActiveSection == NavSection.Pos;
     public bool IsOrdersActive => ActiveSection == NavSection.Orders;
     public bool IsProductsActive => ActiveSection == NavSection.Products;
+    public bool IsCustomersActive => ActiveSection == NavSection.Customers;
     public bool IsInventoryActive => ActiveSection == NavSection.Inventory;
     public bool IsUsersActive => ActiveSection == NavSection.Users;
 
@@ -69,6 +72,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsPosActive));
         OnPropertyChanged(nameof(IsOrdersActive));
         OnPropertyChanged(nameof(IsProductsActive));
+        OnPropertyChanged(nameof(IsCustomersActive));
         OnPropertyChanged(nameof(IsInventoryActive));
         OnPropertyChanged(nameof(IsUsersActive));
     }
@@ -79,6 +83,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CanAccessPos));
         OnPropertyChanged(nameof(CanAccessOrders));
         OnPropertyChanged(nameof(CanAccessProducts));
+        OnPropertyChanged(nameof(CanAccessCustomers));
         OnPropertyChanged(nameof(CanAccessInventory));
         OnPropertyChanged(nameof(CanAccessDashboard));
         OnPropertyChanged(nameof(CanAccessUsers));
@@ -98,6 +103,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (CanAccessPos) return NavSection.Pos;
         if (CanAccessOrders) return NavSection.Orders;
         if (CanAccessProducts) return NavSection.Products;
+        if (CanAccessCustomers) return NavSection.Customers;
         if (CanAccessInventory) return NavSection.Inventory;
         if (CanAccessUsers) return NavSection.Users;
         return null;
@@ -132,9 +138,17 @@ public sealed partial class MainViewModel : ObservableObject
                 await prodVm.LoadAsync();
                 break;
 
+            case NavSection.Customers when CanAccessCustomers:
+                ActiveSection = section;
+                PageTitle = "Quản lý Khách hàng thành viên & Điểm tích lũy";
+                var custVm = _services.GetRequiredService<CustomersViewModel>();
+                CurrentViewModel = custVm;
+                await custVm.LoadAsync();
+                break;
+
             case NavSection.Inventory when CanAccessInventory:
                 ActiveSection = section;
-                PageTitle = "Nghiệp vụ Kho (Nhập BM03 · Kiểm BM04 · Xuất BM05)";
+                PageTitle = "Nghiệp vụ Kho (Đặt BM02 · Nhập BM03 · Kiểm BM04 · Xuất BM05)";
                 var invVm = _services.GetRequiredService<InventoryViewModel>();
                 CurrentViewModel = invVm;
                 await invVm.LoadAsync();

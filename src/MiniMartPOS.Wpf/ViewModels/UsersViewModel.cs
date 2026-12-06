@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MiniMartPOS.Core.DTOs;
@@ -29,10 +30,18 @@ public sealed partial class EditableRaciRow : ObservableObject
 public sealed partial class UsersViewModel : ObservableObject
 {
     private readonly IAuthService _authService;
+    private readonly IStoreSettingsService _storeSettingsService;
+    private readonly IDatabaseBackupService _backupService;
     private readonly SessionContext _session;
 
     [ObservableProperty]
     private UserDto? _selectedUser;
+
+    [ObservableProperty]
+    private string _editFullName = string.Empty;
+
+    [ObservableProperty]
+    private UserRole _editRole = UserRole.CASHIER;
 
     [ObservableProperty]
     private string _newUsername = string.Empty;
@@ -52,6 +61,43 @@ public sealed partial class UsersViewModel : ObservableObject
     [ObservableProperty]
     private string _resetPasswordText = string.Empty;
 
+    // --- Store Settings (HKD) ---
+    [ObservableProperty]
+    private string _storeName = string.Empty;
+
+    [ObservableProperty]
+    private string _storeBusinessType = string.Empty;
+
+    [ObservableProperty]
+    private string _storeAddress = string.Empty;
+
+    [ObservableProperty]
+    private string _storeHotline = string.Empty;
+
+    [ObservableProperty]
+    private string _storeBankName = string.Empty;
+
+    [ObservableProperty]
+    private string _storeBankCode = string.Empty;
+
+    [ObservableProperty]
+    private string _storeBankBin = string.Empty;
+
+    [ObservableProperty]
+    private string _storeBankAccount = string.Empty;
+
+    [ObservableProperty]
+    private string _storeBankAccountName = string.Empty;
+
+    [ObservableProperty]
+    private string _storeMomoPhone = string.Empty;
+
+    [ObservableProperty]
+    private string _storeMomoName = string.Empty;
+
+    [ObservableProperty]
+    private string? _backupStatusText;
+
     [ObservableProperty]
     private string? _errorMessage;
 
@@ -67,9 +113,15 @@ public sealed partial class UsersViewModel : ObservableObject
 
     public bool CanManageUsers => _session.HasAccountableAccess(AppFunction.USER_RACI_ADMIN);
 
-    public UsersViewModel(IAuthService authService, SessionContext session)
+    public UsersViewModel(
+        IAuthService authService,
+        IStoreSettingsService storeSettingsService,
+        IDatabaseBackupService backupService,
+        SessionContext session)
     {
         _authService = authService;
+        _storeSettingsService = storeSettingsService;
+        _backupService = backupService;
         _session = session;
     }
 
@@ -83,6 +135,19 @@ public sealed partial class UsersViewModel : ObservableObject
             Users.Clear();
             foreach (var u in list) Users.Add(u);
             SelectedUser = Users.FirstOrDefault(u => u.Id == prevId) ?? Users.FirstOrDefault();
+
+            var settings = await _storeSettingsService.GetAsync();
+            StoreName = settings.StoreName;
+            StoreBusinessType = settings.BusinessType;
+            StoreAddress = settings.Address;
+            StoreHotline = settings.Hotline;
+            StoreBankName = settings.BankName;
+            StoreBankCode = settings.BankCode;
+            StoreBankBin = settings.BankBin;
+            StoreBankAccount = settings.BankAccount;
+            StoreBankAccountName = settings.BankAccountName;
+            StoreMomoPhone = settings.MomoPhone;
+            StoreMomoName = settings.MomoName;
         }
         catch (AppException ex)
         {
@@ -94,9 +159,31 @@ public sealed partial class UsersViewModel : ObservableObject
     {
         SelectedUserRaciRows.Clear();
         if (value is null) return;
+        EditFullName = value.FullName;
+        EditRole = value.Role;
         foreach (var entry in value.RaciAssignments)
         {
             SelectedUserRaciRows.Add(new EditableRaciRow(entry.FunctionCode, entry.FunctionName, entry.Level));
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveUserInfoAsync()
+    {
+        if (SelectedUser is null) return;
+        ErrorMessage = null;
+        StatusMessage = null;
+        try
+        {
+            var updated = await _authService.UpdateUserAsync(
+                SelectedUser.Id,
+                new UpdateUserRequest(FullName: EditFullName, Role: EditRole));
+            StatusMessage = $"Đã cập nhật thông tin nhân viên \"{updated.Username}\" ({updated.FullName} · {updated.Role})";
+            await LoadAsync();
+        }
+        catch (AppException ex)
+        {
+            ErrorMessage = ex.Message;
         }
     }
 
@@ -221,6 +308,60 @@ public sealed partial class UsersViewModel : ObservableObject
         catch (AppException ex)
         {
             ErrorMessage = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveStoreSettingsAsync()
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        try
+        {
+            var updated = await _storeSettingsService.UpdateAsync(new UpdateStoreSettingsRequest(
+                StoreName,
+                StoreBusinessType,
+                StoreAddress,
+                StoreHotline,
+                StoreBankName,
+                StoreBankCode,
+                StoreBankBin,
+                StoreBankAccount,
+                StoreBankAccountName,
+                StoreMomoPhone,
+                StoreMomoName));
+            StatusMessage = $"Đã lưu cấu hình cửa hàng \"{updated.StoreName}\" ({updated.Hotline} · {updated.UpdatedAt})";
+        }
+        catch (AppException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task BackupDatabaseAsync()
+    {
+        ErrorMessage = null;
+        StatusMessage = null;
+        try
+        {
+            var backupDir = Path.Combine(AppContext.BaseDirectory, "backups");
+            var fileName = $"minimart_backup_{DateTime.Now:yyyyMMdd_HHmmss}.db";
+            var targetPath = Path.Combine(backupDir, fileName);
+
+            var res = await _backupService.CreateBackupAsync(targetPath);
+            var sizeKb = Math.Round(res.SizeBytes / 1024.0, 1);
+            var integrity = res.IntegrityOk ? "PRAGMA integrity_check = OK" : "FAILED";
+            BackupStatusText = $"Sao lưu thành công lúc {res.CreatedAt} · {sizeKb:N1} KB · {integrity}\nTệp: {res.FilePath}";
+            StatusMessage = $"Đã sao lưu CSDL SQLite (WAL VACUUM INTO): {res.FilePath} ({sizeKb:N1} KB, {integrity})";
+        }
+        catch (AppException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = $"Lỗi sao lưu CSDL: {ex.Message}";
         }
     }
 }

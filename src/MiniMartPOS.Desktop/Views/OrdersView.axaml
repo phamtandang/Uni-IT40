@@ -5,9 +5,9 @@
              x:DataType="vm:OrdersViewModel">
   <Grid>
     <Grid ColumnDefinitions="7*,5*" ColumnSpacing="16">
-      <!-- Left: Filter + Orders Grid -->
+      <!-- Left: Filter + Orders Grid + Paging -->
       <Border Grid.Column="0" Classes="card">
-        <Grid RowDefinitions="Auto,Auto,*">
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBox Grid.Column="0" Text="{Binding SearchText}"
                      Watermark="Tìm theo mã hóa đơn (HD...), tên khách hàng hoặc SĐT..."
@@ -15,7 +15,7 @@
             <Button Grid.Column="1" Classes="primary" Content="Tìm kiếm" Command="{Binding SearchCommand}" />
           </Grid>
 
-          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,10">
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,8,0,4">
             <Button Classes="secondary" Classes.primary="{Binding IsFilterAll}" Content="Tất cả"
                     Command="{Binding SetStatusFilterCommand}" CommandParameter="ALL" />
             <Button Classes="secondary" Classes.primary="{Binding IsFilterCompleted}" Content="Hoàn tất"
@@ -24,7 +24,16 @@
                     Command="{Binding SetStatusFilterCommand}" CommandParameter="CANCELLED" />
           </StackPanel>
 
-          <DataGrid Grid.Row="2" ItemsSource="{Binding Orders}" SelectedItem="{Binding SelectedOrder}"
+          <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6" Margin="0,4,0,10">
+            <TextBlock Text="Từ:" VerticalAlignment="Center" FontSize="12" Foreground="#64748B" />
+            <TextBox Width="118" Text="{Binding FromDateText}" Watermark="yyyy-MM-dd" />
+            <TextBlock Text="Đến:" VerticalAlignment="Center" FontSize="12" Foreground="#64748B" />
+            <TextBox Width="118" Text="{Binding ToDateText}" Watermark="yyyy-MM-dd" />
+            <Button Classes="secondary" Content="Lọc ngày" Padding="10,6" Command="{Binding SearchCommand}" />
+            <Button Classes="secondary" Content="Xóa lọc" Padding="10,6" Command="{Binding ClearDateFilterCommand}" />
+          </StackPanel>
+
+          <DataGrid Grid.Row="3" ItemsSource="{Binding Orders}" SelectedItem="{Binding SelectedOrder}"
                     AutoGenerateColumns="False" IsReadOnly="True">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Mã HĐ" Binding="{Binding OrderCode}" Width="Auto" />
@@ -34,6 +43,14 @@
               <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status, Converter={StaticResource OrderStatusViConv}}" Width="Auto" />
             </DataGrid.Columns>
           </DataGrid>
+
+          <Grid Grid.Row="4" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+            <TextBlock Text="{Binding PageInfo}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#64748B" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+              <Button Classes="secondary" Content="← Trang trước" IsEnabled="{Binding HasPrevPage}" Command="{Binding PrevPageCommand}" />
+              <Button Classes="secondary" Content="Trang sau →" IsEnabled="{Binding HasNextPage}" Command="{Binding NextPageCommand}" />
+            </StackPanel>
+          </Grid>
         </Grid>
       </Border>
 
@@ -119,6 +136,7 @@
           <TextBlock Text="Xác nhận hủy hóa đơn &amp; hoàn kho" FontSize="16" FontWeight="Bold" Foreground="#B91C1C" />
           <TextBlock Text="{Binding SelectedOrder.OrderCode, StringFormat='Bạn có chắc chắn muốn hủy hóa đơn {0}? Toàn bộ số lượng tồn kho sẽ được hoàn trả và điểm tích lũy khách hàng (nếu có) sẽ bị khấu trừ tương ứng.'}"
                      FontSize="13" Foreground="#334155" TextWrapping="Wrap" />
+          <TextBox Text="{Binding CancelReason}" Watermark="Nhập lý do hủy hóa đơn (tùy chọn)..." />
           <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,6,0,0">
             <Button Grid.Column="0" Classes="secondary" Content="Không, giữ lại"
                     Command="{Binding DismissCancelConfirmCommand}"

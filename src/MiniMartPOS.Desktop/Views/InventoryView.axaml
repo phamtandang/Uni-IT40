@@ -8,23 +8,143 @@
     <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,8">
       <Border IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="10,8">
-        <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" FontSize="12.5" />
+        <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" FontSize="12.5" TextWrapping="Wrap" />
       </Border>
       <Border IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
               Background="#ECFDF5" BorderBrush="#A7F3D0" BorderThickness="1" CornerRadius="6" Padding="10,8">
-        <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" FontSize="12.5" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding StatusMessage}" Foreground="#065F46" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" />
       </Border>
     </StackPanel>
 
     <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTabIndex}">
-      <!-- TAB 1: BM03 -->
-      <TabItem Header="1. Phiếu Nhập hàng (BM03)" IsVisible="{Binding CanReadReceipts}">
+      <!-- TAB 1: BM02 PURCHASE ORDER -->
+      <TabItem Header="1. Đơn đặt nhập (BM02)" IsVisible="{Binding CanReadReceipts}">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="16" Margin="0,12,0,0">
+          <!-- Left: Form create BM02 -->
+          <Border Grid.Column="0" Classes="card">
+            <Grid RowDefinitions="Auto,Auto,*,Auto">
+              <StackPanel Grid.Row="0" Spacing="8">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Lập Đơn đặt nhập hàng (BM02)" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+                  <Button Grid.Column="1" Classes="secondary" Content="Nạp hàng sắp hết" Padding="10,5" FontSize="12"
+                          Command="{Binding LoadLowStockIntoPoCommand}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,140" ColumnSpacing="8">
+                  <TextBox Grid.Column="0" Text="{Binding PoSupplierName}" Watermark="Tên nhà cung cấp *" />
+                  <TextBox Grid.Column="1" Text="{Binding PoExpectedDate}" Watermark="Giao: yyyy-MM-dd" />
+                </Grid>
+                <TextBox Text="{Binding PoNote}" Watermark="Ghi chú đơn đặt nhập hàng..." />
+              </StackPanel>
+
+              <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
+                      CornerRadius="8" Padding="10" Margin="0,10">
+                <Grid ColumnDefinitions="*,65,105,Auto" ColumnSpacing="6">
+                  <ComboBox Grid.Column="0" ItemsSource="{Binding Products}" SelectedItem="{Binding PoSelectedProduct}"
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Name}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <TextBox Grid.Column="1" Text="{Binding PoQty}" Watermark="SL" />
+                  <TextBox Grid.Column="2" Text="{Binding PoEstimatedCost}" Watermark="ĐG dự kiến" />
+                  <Button Grid.Column="3" Classes="secondary" Content="+ Dòng" Command="{Binding AddPoLineCommand}" />
+                </Grid>
+              </Border>
+
+              <DataGrid Grid.Row="2" ItemsSource="{Binding DraftPoLines}" AutoGenerateColumns="False" IsReadOnly="True">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
+                  <DataGridTextColumn Header="SL đặt" Binding="{Binding OrderedQty}" Width="Auto" MinWidth="54" />
+                  <DataGridTextColumn Header="ĐG dự kiến" Binding="{Binding EstimatedUnitCost, Converter={StaticResource VndConv}}" Width="Auto" MinWidth="82" />
+                  <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" MinWidth="92" />
+                  <DataGridTemplateColumn Header="" Width="36">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <Button Content="×" Padding="4,2" Foreground="#DC2626" Background="Transparent" BorderThickness="0"
+                                FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Command="{Binding $parent[UserControl].DataContext.RemovePoLineCommand}"
+                                CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+
+              <StackPanel Grid.Row="3" Spacing="8" Margin="0,10,0,0">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Tổng giá trị dự kiến:" FontWeight="Bold" />
+                  <TextBlock Grid.Column="1" Text="{Binding DraftPoTotal, Converter={StaticResource VndConv}}"
+                             FontSize="16" FontWeight="Bold" Foreground="#059669" />
+                </Grid>
+                <Button Classes="primary" Content="Lưu Đơn đặt nhập hàng (BM02)"
+                        IsEnabled="{Binding CanCreateReceipts}"
+                        Command="{Binding SavePoCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="12,10" />
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <!-- Right: BM02 History + Approve/Cancel/Export -->
+          <Border Grid.Column="1" Classes="card">
+            <Grid RowDefinitions="Auto,*,Auto,*">
+              <TextBlock Grid.Row="0" Text="Lịch sử Đơn đặt nhập hàng (BM02)" FontSize="15" FontWeight="Bold" Margin="0,0,0,8" />
+              <DataGrid Grid.Row="1" ItemsSource="{Binding PurchaseOrders}" SelectedItem="{Binding SelectedPurchaseOrder}"
+                        AutoGenerateColumns="False" IsReadOnly="True">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Mã đơn đặt" Binding="{Binding OrderCode}" Width="Auto" />
+                  <DataGridTextColumn Header="Nhà cung cấp" Binding="{Binding SupplierName}" Width="*" />
+                  <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status, Converter={StaticResource PoStatusViConv}}" Width="Auto" />
+                  <DataGridTextColumn Header="Tổng dự kiến" Binding="{Binding TotalEstimatedAmount, Converter={StaticResource VndConv}}" Width="Auto" />
+                </DataGrid.Columns>
+              </DataGrid>
+              <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,0,6">
+                <TextBlock Text="{Binding SelectedPurchaseOrder.OrderCode, StringFormat='Chi tiết đơn {0}:'}"
+                           FontSize="13" FontWeight="Bold" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                  <Button Classes="primary" Content="Duyệt (A)" Padding="8,5" FontSize="11.5"
+                          IsEnabled="{Binding CanApproveSelectedPo}" Command="{Binding ApprovePoCommand}" />
+                  <Button Classes="danger" Content="Hủy" Padding="8,5" FontSize="11.5"
+                          IsEnabled="{Binding CanCancelSelectedPo}" Command="{Binding CancelPoCommand}" />
+                  <Button Classes="secondary" Content="Xuất / In HTML (BM02)" Padding="8,5" FontSize="11.5"
+                          Command="{Binding ExportPoHtmlCommand}" />
+                </StackPanel>
+              </Grid>
+              <DataGrid Grid.Row="3" ItemsSource="{Binding SelectedPurchaseOrder.Items}" AutoGenerateColumns="False" IsReadOnly="True">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
+                  <DataGridTextColumn Header="SL đặt" Binding="{Binding OrderedQty}" Width="Auto" />
+                  <DataGridTextColumn Header="ĐG dự kiến" Binding="{Binding EstimatedUnitCost, Converter={StaticResource VndConv}}" Width="Auto" />
+                  <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </Grid>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <!-- TAB 2: BM03 -->
+      <TabItem Header="2. Phiếu Nhập hàng (BM03)" IsVisible="{Binding CanReadReceipts}">
         <Grid ColumnDefinitions="*,*" ColumnSpacing="16" Margin="0,12,0,0">
           <!-- Left: Form create receipt -->
           <Border Grid.Column="0" Classes="card">
             <Grid RowDefinitions="Auto,Auto,*,Auto">
               <StackPanel Grid.Row="0" Spacing="8">
                 <TextBlock Text="Lập Phiếu Nhập hàng từ Nhà cung cấp (BM03)" FontSize="15" FontWeight="Bold" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <ComboBox Grid.Column="0" ItemsSource="{Binding ApprovedPurchaseOrders}" SelectedItem="{Binding SelectedReceiptPo}"
+                            PlaceholderText="Chọn Đơn đặt BM02 đã duyệt để nạp nhanh (tùy chọn)..."
+                            HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding OrderCode}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <Button Grid.Column="1" Classes="secondary" Content="Bỏ chọn" Padding="8,5" FontSize="11.5"
+                          Command="{Binding ClearReceiptPoSelectionCommand}" />
+                </Grid>
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                   <TextBox Grid.Column="0" Text="{Binding SupplierName}" Watermark="Tên nhà cung cấp..." />
                   <TextBox Grid.Column="1" Text="{Binding ReceiptNote}" Watermark="Ghi chú phiếu nhập..." />
@@ -89,13 +209,17 @@
                         AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Mã phiếu" Binding="{Binding ReceiptCode}" Width="Auto" />
+                  <DataGridTextColumn Header="Theo BM02" Binding="{Binding PurchaseOrderCode}" Width="Auto" />
                   <DataGridTextColumn Header="Nhà cung cấp" Binding="{Binding SupplierName}" Width="*" />
                   <DataGridTextColumn Header="Tổng tiền" Binding="{Binding TotalCost, Converter={StaticResource VndConv}}" Width="Auto" />
-                  <DataGridTextColumn Header="Thời gian" Binding="{Binding CreatedAt}" Width="Auto" />
                 </DataGrid.Columns>
               </DataGrid>
-              <TextBlock Grid.Row="2" Text="{Binding SelectedReceipt.ReceiptCode, StringFormat='Chi tiết mặt hàng phiếu {0}:'}"
-                         FontSize="13" FontWeight="Bold" Margin="0,10,0,6" />
+              <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,0,6">
+                <TextBlock Text="{Binding SelectedReceipt.ReceiptCode, StringFormat='Chi tiết phiếu {0}:'}"
+                           FontSize="13" FontWeight="Bold" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="secondary" Content="Xuất / In HTML (BM03)" Padding="8,5" FontSize="11.5"
+                        Command="{Binding ExportReceiptHtmlCommand}" />
+              </Grid>
               <DataGrid Grid.Row="3" ItemsSource="{Binding SelectedReceipt.Items}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
@@ -109,8 +233,8 @@
         </Grid>
       </TabItem>
 
-      <!-- TAB 2: BM04 -->
-      <TabItem Header="2. Phiếu Kiểm kho (BM04)" IsVisible="{Binding CanReadChecks}">
+      <!-- TAB 3: BM04 -->
+      <TabItem Header="3. Phiếu Kiểm kho (BM04)" IsVisible="{Binding CanReadChecks}">
         <Grid ColumnDefinitions="*,*" ColumnSpacing="16" Margin="0,12,0,0">
           <Border Grid.Column="0" Classes="card">
             <Grid RowDefinitions="Auto,Auto,*,Auto">
@@ -149,10 +273,10 @@
                   <DataGridTextColumn Header="Thực" Binding="{Binding ActualQty}" Width="Auto" />
                   <DataGridTextColumn Header="Lệch" Binding="{Binding DiffQty}" Width="Auto" />
                   <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="110" />
-                  <DataGridTemplateColumn Header="" Width="42">
+                  <DataGridTemplateColumn Header="" Width="36">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate>
-                        <Button Content="×" Padding="6,2" Foreground="#DC2626" Background="Transparent" BorderThickness="0"
+                        <Button Content="×" Padding="4,2" Foreground="#DC2626" Background="Transparent" BorderThickness="0"
                                 FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"
                                 Command="{Binding $parent[UserControl].DataContext.RemoveCheckLineCommand}"
                                 CommandParameter="{Binding}" />
@@ -186,8 +310,12 @@
                   <DataGridTextColumn Header="Thời gian" Binding="{Binding CreatedAt}" Width="Auto" />
                 </DataGrid.Columns>
               </DataGrid>
-              <TextBlock Grid.Row="2" Text="{Binding SelectedCheck.CheckCode, StringFormat='Chi tiết kiểm kê phiếu {0}:'}"
-                         FontSize="13" FontWeight="Bold" Margin="0,10,0,6" />
+              <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,0,6">
+                <TextBlock Text="{Binding SelectedCheck.CheckCode, StringFormat='Chi tiết kiểm kê {0}:'}"
+                           FontSize="13" FontWeight="Bold" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="secondary" Content="Xuất / In HTML (BM04)" Padding="8,5" FontSize="11.5"
+                        Command="{Binding ExportCheckHtmlCommand}" />
+              </Grid>
               <DataGrid Grid.Row="3" ItemsSource="{Binding SelectedCheck.Items}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
@@ -202,14 +330,14 @@
         </Grid>
       </TabItem>
 
-      <!-- TAB 3: BM05 -->
-      <TabItem Header="3. Phiếu Xuất hàng (BM05)" IsVisible="{Binding CanReadIssues}">
+      <!-- TAB 4: BM05 -->
+      <TabItem Header="4. Phiếu Xuất hàng (BM05)" IsVisible="{Binding CanReadIssues}">
         <Grid ColumnDefinitions="*,*" ColumnSpacing="16" Margin="0,12,0,0">
           <Border Grid.Column="0" Classes="card">
             <Grid RowDefinitions="Auto,Auto,*,Auto">
               <StackPanel Grid.Row="0" Spacing="8">
                 <TextBlock Text="Lập Phiếu Xuất hàng (Hủy cận date / Hỏng / Trả NCC) (BM05)" FontSize="15" FontWeight="Bold" />
-                <Grid ColumnDefinitions="200,*" ColumnSpacing="8">
+                <Grid ColumnDefinitions="190,*" ColumnSpacing="8">
                   <ComboBox Grid.Column="0" ItemsSource="{Binding IssueTypes}" SelectedItem="{Binding SelectedIssueType}"
                             HorizontalAlignment="Stretch">
                     <ComboBox.ItemTemplate>
@@ -218,32 +346,38 @@
                       </DataTemplate>
                     </ComboBox.ItemTemplate>
                   </ComboBox>
-                  <TextBox Grid.Column="1" Text="{Binding IssueNote}" Watermark="Ghi chú lý do xuất kho..." />
+                  <TextBox Grid.Column="1" Text="{Binding IssueSupplierName}" Watermark="Nhà cung cấp (nếu trả NCC)..." />
                 </Grid>
+                <TextBox Text="{Binding IssueNote}" Watermark="Ghi chú chung phiếu xuất kho..." />
               </StackPanel>
 
               <Border Grid.Row="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
                       CornerRadius="8" Padding="10" Margin="0,10">
-                <Grid ColumnDefinitions="*,85,Auto" ColumnSpacing="6">
-                  <ComboBox Grid.Column="0" ItemsSource="{Binding Products}" SelectedItem="{Binding IssueSelectedProduct}"
-                            HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate>
-                        <TextBlock Text="{Binding Name}" />
-                      </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                  <TextBox Grid.Column="1" Text="{Binding IssueQty}" Watermark="SL xuất" />
-                  <Button Grid.Column="2" Classes="secondary" Content="+ Dòng xuất" Command="{Binding AddIssueLineCommand}" />
-                </Grid>
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,75" ColumnSpacing="6">
+                    <ComboBox Grid.Column="0" ItemsSource="{Binding Products}" SelectedItem="{Binding IssueSelectedProduct}"
+                              HorizontalAlignment="Stretch">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding Name}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBox Grid.Column="1" Text="{Binding IssueQty}" Watermark="SL xuất" />
+                  </Grid>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <TextBox Grid.Column="0" Text="{Binding IssueLineReason}" Watermark="Lý do xuất cụ thể cho dòng hàng..." />
+                    <Button Grid.Column="1" Classes="secondary" Content="+ Dòng xuất" Command="{Binding AddIssueLineCommand}" />
+                  </Grid>
+                </StackPanel>
               </Border>
 
               <DataGrid Grid.Row="2" ItemsSource="{Binding DraftIssueLines}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
-                  <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="Auto" MinWidth="46" />
-                  <DataGridTextColumn Header="Giá vốn" Binding="{Binding UnitCost, Converter={StaticResource VndConv}}" Width="Auto" MinWidth="82" />
-                  <DataGridTextColumn Header="Giá trị xuất" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" MinWidth="96" />
+                  <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="Auto" MinWidth="44" />
+                  <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="110" />
+                  <DataGridTextColumn Header="Giá trị xuất" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" MinWidth="92" />
                   <DataGridTemplateColumn Header="" Width="36">
                     <DataGridTemplateColumn.CellTemplate>
                       <DataTemplate>
@@ -283,13 +417,17 @@
                   <DataGridTextColumn Header="Thời gian" Binding="{Binding CreatedAt}" Width="Auto" />
                 </DataGrid.Columns>
               </DataGrid>
-              <TextBlock Grid.Row="2" Text="{Binding SelectedIssue.IssueCode, StringFormat='Chi tiết mặt hàng phiếu {0}:'}"
-                         FontSize="13" FontWeight="Bold" Margin="0,10,0,6" />
+              <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,0,6">
+                <TextBlock Text="{Binding SelectedIssue.IssueCode, StringFormat='Chi tiết phiếu {0}:'}"
+                           FontSize="13" FontWeight="Bold" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="secondary" Content="Xuất / In HTML (BM05)" Padding="8,5" FontSize="11.5"
+                        Command="{Binding ExportIssueHtmlCommand}" />
+              </Grid>
               <DataGrid Grid.Row="3" ItemsSource="{Binding SelectedIssue.Items}" AutoGenerateColumns="False" IsReadOnly="True">
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Sản phẩm" Binding="{Binding ProductName}" Width="*" />
                   <DataGridTextColumn Header="SL" Binding="{Binding Quantity}" Width="Auto" />
-                  <DataGridTextColumn Header="Giá vốn" Binding="{Binding UnitCost, Converter={StaticResource VndConv}}" Width="Auto" />
+                  <DataGridTextColumn Header="Lý do" Binding="{Binding Reason}" Width="125" />
                   <DataGridTextColumn Header="Thành tiền" Binding="{Binding LineTotal, Converter={StaticResource VndConv}}" Width="Auto" />
                 </DataGrid.Columns>
               </DataGrid>

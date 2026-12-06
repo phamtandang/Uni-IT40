@@ -19,6 +19,9 @@
     <DataTemplate DataType="vm:ProductsViewModel">
       <views:ProductsView />
     </DataTemplate>
+    <DataTemplate DataType="vm:CustomersViewModel">
+      <views:CustomersView />
+    </DataTemplate>
     <DataTemplate DataType="vm:InventoryViewModel">
       <views:InventoryView />
     </DataTemplate>
@@ -65,8 +68,14 @@
                   Command="{Binding NavigateCommand}"
                   CommandParameter="{x:Static vm:NavSection.Products}" />
           <Button Classes="nav"
+                  Classes.active="{Binding IsCustomersActive}"
+                  Content="Khách hàng thành viên"
+                  IsVisible="{Binding CanAccessCustomers}"
+                  Command="{Binding NavigateCommand}"
+                  CommandParameter="{x:Static vm:NavSection.Customers}" />
+          <Button Classes="nav"
                   Classes.active="{Binding IsInventoryActive}"
-                  Content="Nghiệp vụ Kho (BM03–05)"
+                  Content="Nghiệp vụ Kho (BM02–05)"
                   IsVisible="{Binding CanAccessInventory}"
                   Command="{Binding NavigateCommand}"
                   CommandParameter="{x:Static vm:NavSection.Inventory}" />

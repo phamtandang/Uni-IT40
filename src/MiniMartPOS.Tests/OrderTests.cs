@@ -188,4 +188,83 @@ public sealed class OrderTests
         var afterCancelProd = await ctx.Products.FindByBarcodeOrSkuAsync("DU001");
         Assert.Equal(lavie.StockQty, afterCancelProd.StockQty);
     }
+
+    [Fact]
+    public async Task TC45_Order_SnapshotsUnitCostAndPointsEarned_AndCancelRecordsAuditTrail()
+    {
+        await using var ctx = new TestContext();
+        await ctx.Auth.LoginAsync("admin", "admin123");
+
+        var lavie = await ctx.Products.FindByBarcodeOrSkuAsync("DU001"); // Cost 3,500 / Sale 5,000
+        var cust = Assert.Single(await ctx.Customers.GetCustomersAsync("0987654321"));
+        var initialPoints = cust.Points;
+
+        var created = await ctx.Orders.CreateOrderAsync(new CreateOrderRequest(
+            cust.Id, 0m, PaymentMethod.TRANSFER, null, "Đơn kiểm tra COGS snapshot", [new(lavie.Id, 4)]));
+        Assert.Equal(2, created.Order.PointsEarned);
+        var soldLine = Assert.Single(created.Order.Items);
+        Assert.Equal(3500m, soldLine.UnitCost);
+
+        // Change product CostPrice via BM03 afterwards -> historical OrderItem.UnitCost must remain 3,500
+        await ctx.Inventory.CreateReceiptAsync(new CreateStockReceiptRequest(
+            "NCC Tăng giá", "Nhập giá mới", [new(lavie.Id, 100, 5500m)]));
+        var reloadedOrder = await ctx.Orders.GetOrderByIdAsync(created.Order.Id);
+        Assert.Equal(3500m, Assert.Single(reloadedOrder.Items).UnitCost);
+
+        // Cancel order with reason -> audit fields recorded & exact PointsEarned deducted
+        var cancelled = await ctx.Orders.CancelOrderAsync(created.Order.Id, "Khách chuyển nhầm số tiền");
+        Assert.Equal(OrderStatus.CANCELLED, cancelled.Status);
+        Assert.NotNull(cancelled.CancelledBy);
+        Assert.False(string.IsNullOrWhiteSpace(cancelled.CancelledByName));
+        Assert.NotNull(cancelled.CancelledAt);
+        Assert.Equal("Khách chuyển nhầm số tiền", cancelled.CancelReason);
+
+        var custAfter = Assert.Single(await ctx.Customers.GetCustomersAsync("0987654321"));
+        Assert.Equal(initialPoints, custAfter.Points);
+    }
+
+    [Fact]
+    public async Task TC46_Order_EdgeCaseValidations_MergeDuplicatesSoftDeleteAndCardTransfer()
+    {
+        await using var ctx = new TestContext();
+        await ctx.Auth.LoginAsync("admin", "admin123");
+
+        var lavie = await ctx.Products.FindByBarcodeOrSkuAsync("DU001");
+
+        // Empty items -> 400
+        var emptyEx = await Assert.ThrowsAsync<AppException>(() =>
+            ctx.Orders.CreateOrderAsync(new CreateOrderRequest(null, 0, PaymentMethod.CASH, 10000, "", [])));
+        Assert.Equal(400, emptyEx.StatusCode);
+
+        // Negative discount -> 400
+        var negDiscEx = await Assert.ThrowsAsync<AppException>(() =>
+            ctx.Orders.CreateOrderAsync(new CreateOrderRequest(null, -1000, PaymentMethod.CASH, 10000, "", [new(lavie.Id, 1)])));
+        Assert.Equal(400, negDiscEx.StatusCode);
+
+        // Discount > Subtotal -> 400
+        var overDiscEx = await Assert.ThrowsAsync<AppException>(() =>
+            ctx.Orders.CreateOrderAsync(new CreateOrderRequest(null, 10000, PaymentMethod.CASH, 10000, "", [new(lavie.Id, 1)])));
+        Assert.Equal(400, overDiscEx.StatusCode);
+
+        // AmountPaid < TotalAmount -> 400
+        var underpaidEx = await Assert.ThrowsAsync<AppException>(() =>
+            ctx.Orders.CreateOrderAsync(new CreateOrderRequest(null, 0, PaymentMethod.CASH, 2000, "", [new(lavie.Id, 1)])));
+        Assert.Equal(400, underpaidEx.StatusCode);
+
+        // Duplicate ProductId lines merge cleanly & CARD payment works
+        var merged = await ctx.Orders.CreateOrderAsync(new CreateOrderRequest(
+            null, 0, PaymentMethod.CARD, null, "Thanh toán thẻ",
+            [new(lavie.Id, 2), new(lavie.Id, 3)]));
+        var mergedItem = Assert.Single(merged.Order.Items);
+        Assert.Equal(5, mergedItem.Quantity);
+        Assert.Equal(25000m, merged.Order.TotalAmount);
+        Assert.Equal(PaymentMethod.CARD, merged.Order.PaymentMethod);
+
+        // Soft-deleted product cannot be sold -> 404
+        var inactive = await ctx.Products.FindByBarcodeOrSkuAsync("GD002");
+        await ctx.Products.SoftDeleteAsync(inactive.Id);
+        var inactiveEx = await Assert.ThrowsAsync<AppException>(() =>
+            ctx.Orders.CreateOrderAsync(new CreateOrderRequest(null, 0, PaymentMethod.CASH, 50000, "", [new(inactive.Id, 1)])));
+        Assert.Equal(404, inactiveEx.StatusCode);
+    }
 }

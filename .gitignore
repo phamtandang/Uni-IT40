@@ -10,6 +10,10 @@ TestResults/
 src/data/*.db*
 src/**/receipts/
 receipts/
+src/**/exports/
+exports/
+src/**/backups/
+backups/
 __pycache__/
 .DS_Store
 *.log

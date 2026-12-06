@@ -24,6 +24,7 @@
             <conv:UserStatusBrushConverter x:Key="UserStatusBrushConverter" />
             <conv:RaciLevelViConverter x:Key="RaciLevelViConverter" />
             <conv:NavActiveBrushConverter x:Key="NavActiveBrushConverter" />
+            <conv:PurchaseOrderStatusViConverter x:Key="PurchaseOrderStatusViConverter" />
 
             <DataTemplate DataType="{x:Type vm:PosViewModel}">
                 <views:PosView />
@@ -42,6 +43,9 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:UsersViewModel}">
                 <views:UsersView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:CustomersViewModel}">
+                <views:CustomersView />
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>

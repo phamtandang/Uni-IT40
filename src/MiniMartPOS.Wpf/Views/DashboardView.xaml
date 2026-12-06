@@ -3,53 +3,93 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <DockPanel Margin="0,0,0,14">
-                <TextBlock Text="Báo cáo Doanh thu &amp; Cảnh báo Tồn kho" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
-                <Button Content="Làm mới dữ liệu" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Right" Command="{Binding LoadCommand}" />
-            </DockPanel>
+            <!-- Filter Bar -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14" Padding="14,10">
+                <DockPanel>
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <TextBlock Text="Từ:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBox Width="115" Style="{StaticResource ModernTextBox}" Text="{Binding FromDateText, UpdateSourceTrigger=PropertyChanged}" ToolTip="yyyy-MM-dd" Margin="0,0,8,0" />
+                        <TextBlock Text="Đến:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBox Width="115" Style="{StaticResource ModernTextBox}" Text="{Binding ToDateText, UpdateSourceTrigger=PropertyChanged}" ToolTip="yyyy-MM-dd" Margin="0,0,8,0" />
+                        <Button Content="Lọc" Style="{StaticResource PrimaryButton}" Command="{Binding LoadCommand}" Margin="0,0,6,0" />
+                        <Button Content="Tất cả" Style="{StaticResource SecondaryButton}" Command="{Binding ClearDateFilterCommand}" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Báo cáo Doanh thu, Giá vốn (COGS) &amp; Lợi nhuận gộp" FontSize="15.5" FontWeight="Bold" />
+                        <TextBlock Text="{Binding DateRangeLabel, StringFormat='Kỳ báo cáo: {0}'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
 
             <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,12"
                     Visibility="{Binding ErrorMessage, Converter={StaticResource NullToVisibilityConverter}}">
                 <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" TextWrapping="Wrap" FontSize="12.5" />
             </Border>
 
-            <!-- KPI Cards -->
-            <UniformGrid Columns="4" Margin="0,0,0,16">
+            <!-- KPI Cards Row 1 (Revenue, COGS, Gross Profit, Low Stock) -->
+            <UniformGrid Columns="4" Margin="0,0,0,12">
                 <Border Style="{StaticResource CardBorder}" Margin="0,0,10,0">
                     <StackPanel>
-                        <TextBlock Text="Doanh thu hôm nay" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding TodayRevenue, Converter={StaticResource CurrencyVndConverter}}" FontSize="20" FontWeight="Bold" Foreground="#059669" Margin="0,6,0,2" />
-                        <TextBlock Text="{Binding TodayOrdersCount, StringFormat='{}{0} hóa đơn hoàn tất'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="Doanh thu kỳ lọc" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding OverallRevenue, Converter={StaticResource CurrencyVndConverter}}" FontSize="20" FontWeight="Bold" Foreground="#059669" Margin="0,6,0,2" />
+                        <TextBlock Text="{Binding OverallOrdersCount, StringFormat='{}{0} hóa đơn · Không gồm VAT (HKD)'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource CardBorder}" Margin="5,0,5,0">
                     <StackPanel>
-                        <TextBlock Text="Tổng doanh thu" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding OverallRevenue, Converter={StaticResource CurrencyVndConverter}}" FontSize="20" FontWeight="Bold" Foreground="#0284C7" Margin="0,6,0,2" />
-                        <TextBlock Text="{Binding OverallOrdersCount, StringFormat='Tổng {0} hóa đơn'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="Giá vốn hàng bán (COGS)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding TotalCogs, Converter={StaticResource CurrencyVndConverter}}" FontSize="20" FontWeight="Bold" Foreground="#D97706" Margin="0,6,0,2" />
+                        <TextBlock Text="{Binding TodayCogs, Converter={StaticResource CurrencyVndConverter}, StringFormat='Hôm nay: {0}'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource CardBorder}" Margin="5,0,5,0">
                     <StackPanel>
-                        <TextBlock Text="Giá trị đơn trung bình" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
-                        <TextBlock Text="{Binding AvgOrderValue, Converter={StaticResource CurrencyVndConverter}}" FontSize="20" FontWeight="Bold" Foreground="#7C3AED" Margin="0,6,0,2" />
-                        <TextBlock Text="Không gồm thuế GTGT (HKD)" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="Lợi nhuận gộp (Gross Profit)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding GrossProfit, Converter={StaticResource CurrencyVndConverter}}" FontSize="20" FontWeight="Bold" Foreground="#0284C7" Margin="0,6,0,2" />
+                        <TextBlock Text="{Binding GrossMarginPercent, StringFormat='Biên LN gộp: {0:F1}%'}" FontSize="11.5" FontWeight="SemiBold" Foreground="#0284C7" />
                     </StackPanel>
                 </Border>
 
                 <Border Style="{StaticResource CardBorder}" Margin="10,0,0,0">
                     <StackPanel>
-                        <TextBlock Text="Sản phẩm sắp hết (BM02)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="Cảnh báo tồn thấp (BM02)" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
                         <TextBlock Text="{Binding LowStockCount, StringFormat='{}{0} mặt hàng'}" FontSize="20" FontWeight="Bold" Foreground="#DC2626" Margin="0,6,0,2" />
                         <TextBlock Text="{Binding TotalActiveProducts, StringFormat='Trên tổng {0} SP đang bán'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
                     </StackPanel>
                 </Border>
             </UniformGrid>
 
+            <!-- KPI Cards Row 2 (Today & Avg Order) -->
+            <UniformGrid Columns="3" Margin="0,0,0,14">
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="Doanh thu hôm nay" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding TodayRevenue, Converter={StaticResource CurrencyVndConverter}}" FontSize="17" FontWeight="Bold" Foreground="#059669" Margin="0,4,0,2" />
+                        <TextBlock Text="{Binding TodayOrdersCount, StringFormat='{}{0} hóa đơn hoàn tất'}" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Margin="4,0,4,0">
+                    <StackPanel>
+                        <TextBlock Text="Lợi nhuận gộp hôm nay" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding TodayGrossProfit, Converter={StaticResource CurrencyVndConverter}}" FontSize="17" FontWeight="Bold" Foreground="#0284C7" Margin="0,4,0,2" />
+                        <TextBlock Text="Doanh thu hôm nay − Giá vốn" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource CardBorder}" Margin="8,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Giá trị đơn trung bình" FontSize="12" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding AvgOrderValue, Converter={StaticResource CurrencyVndConverter}}" FontSize="17" FontWeight="Bold" Foreground="#7C3AED" Margin="0,4,0,2" />
+                        <TextBlock Text="Không gồm thuế GTGT (HKD)" FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
             <!-- Payment Breakdown -->
-            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="Cơ cấu Doanh thu theo Phương thức thanh toán" FontSize="14" FontWeight="Bold" Margin="0,0,0,10" />
                     <ItemsControl ItemsSource="{Binding PaymentBreakdown}">
@@ -84,7 +124,7 @@
                 <Border Grid.Column="0" Style="{StaticResource CardBorder}">
                     <StackPanel>
                         <TextBlock Text="Top 5 Sản phẩm bán chạy" FontSize="14" FontWeight="Bold" Margin="0,0,0,10" />
-                        <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding TopProducts}" Height="240">
+                        <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding TopProducts}" Height="230">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="75" />
                                 <DataGridTextColumn Header="Tên sản phẩm" Binding="{Binding ProductName}" Width="*" />
@@ -98,7 +138,7 @@
                 <Border Grid.Column="2" Style="{StaticResource CardBorder}">
                     <StackPanel>
                         <TextBlock Text="Danh sách Đề nghị nhập hàng (BM02 — Tồn &lt;= Min)" FontSize="14" FontWeight="Bold" Foreground="#B91C1C" Margin="0,0,0,10" />
-                        <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding LowStockProducts}" Height="240">
+                        <DataGrid Style="{StaticResource ModernDataGrid}" ItemsSource="{Binding LowStockProducts}" Height="230">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="SKU" Binding="{Binding Sku}" Width="75" />
                                 <DataGridTextColumn Header="Tên sản phẩm" Binding="{Binding Name}" Width="*" />

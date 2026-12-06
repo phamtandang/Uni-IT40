@@ -19,6 +19,8 @@ public sealed class TestContext : IAsyncDisposable
     public IOrderService Orders { get; }
     public IInventoryService Inventory { get; }
     public IReportService Reports { get; }
+    public IStoreSettingsService StoreSettings { get; }
+    public IDatabaseBackupService Backup { get; }
 
     public TestContext()
     {
@@ -44,6 +46,8 @@ public sealed class TestContext : IAsyncDisposable
         Orders = new OrderService(DbFactory, Session);
         Inventory = new InventoryService(DbFactory, Session);
         Reports = new ReportService(DbFactory, Session);
+        StoreSettings = new StoreSettingsService(DbFactory, Session);
+        Backup = new DatabaseBackupService(DbFactory, Session);
     }
 
     public MiniMartDbContext CreateDbContext() => DbFactory.CreateDbContext();

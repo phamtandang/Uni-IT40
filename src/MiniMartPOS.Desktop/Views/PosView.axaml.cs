@@ -37,7 +37,7 @@ public partial class PosView : UserControl
         {
             var owner = TopLevel.GetTopLevel(this) as Window;
             if (owner is null) return;
-            await App.OpenReceiptDialogAsync(result.Order, result.PointsEarned, owner);
+            await App.OpenReceiptDialogAsync(result.Order, result.PointsEarned, owner, _attachedVm?.CurrentStoreInfo);
         }
         catch (Exception ex)
         {

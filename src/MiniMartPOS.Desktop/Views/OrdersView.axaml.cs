@@ -35,7 +35,7 @@ public partial class OrdersView : UserControl
         {
             var owner = TopLevel.GetTopLevel(this) as Window;
             if (owner is null) return;
-            await App.OpenReceiptDialogAsync(order, 0, owner);
+            await App.OpenReceiptDialogAsync(order, order.PointsEarned, owner, _attachedVm?.CurrentStoreInfo);
         }
         catch (Exception ex)
         {

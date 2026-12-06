@@ -8,40 +8,52 @@
             <ColumnDefinition Width="5*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Left: Filter + Orders Grid -->
+        <!-- Left: Filter + Orders Grid + Paging -->
         <Grid Grid.Column="0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,12">
-                <DockPanel>
-                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                        <Button Content="Tất cả" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0"
-                                Command="{Binding SetStatusFilterCommand}" CommandParameter="ALL" />
-                        <Button Content="Hoàn tất" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0"
-                                Command="{Binding SetStatusFilterCommand}" CommandParameter="COMPLETED" />
-                        <Button Content="Đã hủy" Style="{StaticResource SecondaryButton}"
-                                Command="{Binding SetStatusFilterCommand}" CommandParameter="CANCELLED" />
-                    </StackPanel>
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                            <Button Content="Tất cả" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0"
+                                    Command="{Binding SetStatusFilterCommand}" CommandParameter="ALL" />
+                            <Button Content="Hoàn tất" Style="{StaticResource SecondaryButton}" Margin="0,0,4,0"
+                                    Command="{Binding SetStatusFilterCommand}" CommandParameter="COMPLETED" />
+                            <Button Content="Đã hủy" Style="{StaticResource SecondaryButton}"
+                                    Command="{Binding SetStatusFilterCommand}" CommandParameter="CANCELLED" />
+                        </StackPanel>
 
-                    <Grid Margin="0,0,10,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox Style="{StaticResource ModernTextBox}"
-                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                                 ToolTip="Tìm mã hóa đơn, tên hoặc SĐT khách hàng">
-                            <TextBox.InputBindings>
-                                <KeyBinding Key="Return" Command="{Binding SearchCommand}" />
-                            </TextBox.InputBindings>
-                        </TextBox>
-                        <Button Grid.Column="2" Content="Tìm kiếm" Style="{StaticResource PrimaryButton}" Command="{Binding SearchCommand}" />
-                    </Grid>
-                </DockPanel>
+                        <Grid Margin="0,0,10,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Style="{StaticResource ModernTextBox}"
+                                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="Tìm mã hóa đơn, tên hoặc SĐT khách hàng">
+                                <TextBox.InputBindings>
+                                    <KeyBinding Key="Return" Command="{Binding SearchCommand}" />
+                                </TextBox.InputBindings>
+                            </TextBox>
+                            <Button Grid.Column="2" Content="Tìm kiếm" Style="{StaticResource PrimaryButton}" Command="{Binding SearchCommand}" />
+                        </Grid>
+                    </DockPanel>
+
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Từ ngày:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBox Width="115" Style="{StaticResource ModernTextBox}" Text="{Binding FromDateText, UpdateSourceTrigger=PropertyChanged}" ToolTip="yyyy-MM-dd" Margin="0,0,8,0" />
+                        <TextBlock Text="Đến ngày:" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBox Width="115" Style="{StaticResource ModernTextBox}" Text="{Binding ToDateText, UpdateSourceTrigger=PropertyChanged}" ToolTip="yyyy-MM-dd" Margin="0,0,8,0" />
+                        <Button Content="Lọc ngày" Style="{StaticResource SecondaryButton}" Command="{Binding SearchCommand}" Margin="0,0,6,0" />
+                        <Button Content="Xóa lọc" Style="{StaticResource SecondaryButton}" Command="{Binding ClearDateFilterCommand}" />
+                    </StackPanel>
+                </StackPanel>
             </Border>
 
             <DataGrid Grid.Row="1"
@@ -57,6 +69,18 @@
                     <DataGridTextColumn Header="Trạng thái" Binding="{Binding Status, Converter={StaticResource OrderStatusViConverter}}" Width="95" />
                 </DataGrid.Columns>
             </DataGrid>
+
+            <Border Grid.Row="2" Style="{StaticResource CardBorder}" Margin="0,10,0,0" Padding="10,8">
+                <DockPanel>
+                    <TextBlock Text="{Binding PageInfo}" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="← Trang trước" Style="{StaticResource SecondaryButton}" Margin="0,0,6,0"
+                                IsEnabled="{Binding HasPrevPage}" Command="{Binding PrevPageCommand}" />
+                        <Button Content="Trang sau →" Style="{StaticResource SecondaryButton}"
+                                IsEnabled="{Binding HasNextPage}" Command="{Binding NextPageCommand}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
         </Grid>
 
         <!-- Right: Order Detail -->
@@ -88,6 +112,10 @@
                         <TextBlock Text="Tổng thanh toán (Không gồm VAT):" FontWeight="Bold" />
                         <TextBlock Text="{Binding SelectedOrder.TotalAmount, Converter={StaticResource CurrencyVndConverter}}" FontWeight="Bold" FontSize="16" Foreground="#047857" HorizontalAlignment="Right" />
                     </Grid>
+
+                    <TextBox Style="{StaticResource ModernTextBox}" Text="{Binding CancelReason, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Lý do hủy hóa đơn (tùy chọn)" Margin="0,0,0,8"
+                             Visibility="{Binding CanCancelSelectedOrder, Converter={StaticResource BoolToVisibilityConverter}}" />
 
                     <UniformGrid Columns="2">
                         <Button Content="Xem / In hóa đơn (BM01)" Style="{StaticResource PrimaryButton}" Margin="0,0,4,0"

@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -17,8 +18,11 @@ public sealed class MiniMartDbContext : DbContext
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<StoreSetting> StoreSettings => Set<StoreSetting>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderItem> PurchaseOrderItems => Set<PurchaseOrderItem>();
     public DbSet<StockReceipt> StockReceipts => Set<StockReceipt>();
     public DbSet<StockReceiptItem> StockReceiptItems => Set<StockReceiptItem>();
     public DbSet<StockCheck> StockChecks => Set<StockCheck>();
@@ -70,6 +74,12 @@ public sealed class MiniMartDbContext : DbContext
         var vndConverter = new ValueConverter<decimal, long>(
             v => (long)Math.Round(v, 0, MidpointRounding.AwayFromZero),
             v => v);
+
+        var nullableDateTimeConverter = new ValueConverter<DateTime?, string?>(
+            v => v.HasValue ? v.Value.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) : null,
+            v => string.IsNullOrWhiteSpace(v)
+                ? null
+                : DateTime.ParseExact(v, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
 
         modelBuilder.Entity<User>(e =>
         {
@@ -178,6 +188,25 @@ public sealed class MiniMartDbContext : DbContext
             e.HasIndex(x => x.Phone).IsUnique();
         });
 
+        modelBuilder.Entity<StoreSetting>(e =>
+        {
+            e.ToTable("store_settings");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(x => x.StoreName).HasColumnName("store_name").IsRequired();
+            e.Property(x => x.BusinessType).HasColumnName("business_type").IsRequired();
+            e.Property(x => x.Address).HasColumnName("address").IsRequired();
+            e.Property(x => x.Hotline).HasColumnName("hotline").IsRequired();
+            e.Property(x => x.BankName).HasColumnName("bank_name").IsRequired();
+            e.Property(x => x.BankCode).HasColumnName("bank_code").IsRequired();
+            e.Property(x => x.BankBin).HasColumnName("bank_bin").IsRequired();
+            e.Property(x => x.BankAccount).HasColumnName("bank_account").IsRequired();
+            e.Property(x => x.BankAccountName).HasColumnName("bank_account_name").IsRequired();
+            e.Property(x => x.MomoPhone).HasColumnName("momo_phone").IsRequired();
+            e.Property(x => x.MomoName).HasColumnName("momo_name").IsRequired();
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
+        });
+
         modelBuilder.Entity<Order>(e =>
         {
             e.ToTable("orders", t =>
@@ -190,6 +219,7 @@ public sealed class MiniMartDbContext : DbContext
                 t.HasCheckConstraint("CK_orders_amount_paid", "amount_paid >= 0");
                 t.HasCheckConstraint("CK_orders_change", "change_amount >= 0");
                 t.HasCheckConstraint("CK_orders_status", "status IN ('COMPLETED', 'CANCELLED')");
+                t.HasCheckConstraint("CK_orders_points_earned", "points_earned >= 0");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
@@ -204,11 +234,16 @@ public sealed class MiniMartDbContext : DbContext
             e.Property(x => x.AmountPaid).HasColumnName("amount_paid").HasConversion(vndConverter).IsRequired();
             e.Property(x => x.ChangeAmount).HasColumnName("change_amount").HasConversion(vndConverter).HasDefaultValue(0m).IsRequired();
             e.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasDefaultValue(OrderStatus.COMPLETED).IsRequired();
+            e.Property(x => x.PointsEarned).HasColumnName("points_earned").HasDefaultValue(0).IsRequired();
+            e.Property(x => x.CancelledBy).HasColumnName("cancelled_by");
+            e.Property(x => x.CancelledAt).HasColumnName("cancelled_at").HasConversion(nullableDateTimeConverter);
+            e.Property(x => x.CancelReason).HasColumnName("cancel_reason");
             e.Property(x => x.Note).HasColumnName("note").HasDefaultValue("").IsRequired();
             e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
 
             e.HasOne(x => x.Cashier).WithMany().HasForeignKey(x => x.CashierId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Customer).WithMany().HasForeignKey(x => x.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Canceller).WithMany().HasForeignKey(x => x.CancelledBy).OnDelete(DeleteBehavior.Restrict);
 
             e.HasIndex(x => x.OrderCode).IsUnique().HasDatabaseName("idx_orders_code");
             e.HasIndex(x => x.CreatedAt).HasDatabaseName("idx_orders_created_at");
@@ -220,6 +255,7 @@ public sealed class MiniMartDbContext : DbContext
             {
                 t.HasCheckConstraint("CK_order_items_qty", "quantity > 0");
                 t.HasCheckConstraint("CK_order_items_price", "unit_price >= 0");
+                t.HasCheckConstraint("CK_order_items_cost", "unit_cost >= 0");
                 t.HasCheckConstraint("CK_order_items_line_total", "line_total >= 0");
             });
             e.HasKey(x => x.Id);
@@ -229,12 +265,60 @@ public sealed class MiniMartDbContext : DbContext
             e.Property(x => x.ProductName).HasColumnName("product_name").IsRequired();
             e.Property(x => x.Quantity).HasColumnName("quantity").IsRequired();
             e.Property(x => x.UnitPrice).HasColumnName("unit_price").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.UnitCost).HasColumnName("unit_cost").HasConversion(vndConverter).HasDefaultValue(0m).IsRequired();
             e.Property(x => x.LineTotal).HasColumnName("line_total").HasConversion(vndConverter).IsRequired();
 
             e.HasOne(x => x.Order).WithMany(o => o.Items).HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
 
             e.HasIndex(x => x.OrderId).HasDatabaseName("idx_order_items_order");
+        });
+
+        modelBuilder.Entity<PurchaseOrder>(e =>
+        {
+            e.ToTable("purchase_orders", t =>
+            {
+                t.HasCheckConstraint("CK_purchase_orders_status", "status IN ('DRAFT', 'APPROVED', 'RECEIVED', 'CANCELLED')");
+                t.HasCheckConstraint("CK_purchase_orders_total", "total_estimated_amount >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.OrderCode).HasColumnName("order_code").IsRequired();
+            e.Property(x => x.SupplierName).HasColumnName("supplier_name").IsRequired();
+            e.Property(x => x.ExpectedDeliveryDate).HasColumnName("expected_delivery_date");
+            e.Property(x => x.Note).HasColumnName("note").HasDefaultValue("").IsRequired();
+            e.Property(x => x.Status).HasColumnName("status").HasConversion<string>().HasDefaultValue(PurchaseOrderStatus.DRAFT).IsRequired();
+            e.Property(x => x.TotalEstimatedAmount).HasColumnName("total_estimated_amount").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
+
+            e.HasOne(x => x.Creator).WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.OrderCode).IsUnique().HasDatabaseName("idx_purchase_orders_code");
+        });
+
+        modelBuilder.Entity<PurchaseOrderItem>(e =>
+        {
+            e.ToTable("purchase_order_items", t =>
+            {
+                t.HasCheckConstraint("CK_po_items_qty", "ordered_qty > 0");
+                t.HasCheckConstraint("CK_po_items_cost", "estimated_unit_cost >= 0");
+                t.HasCheckConstraint("CK_po_items_total", "line_total >= 0");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            e.Property(x => x.PurchaseOrderId).HasColumnName("purchase_order_id").IsRequired();
+            e.Property(x => x.ProductId).HasColumnName("product_id").IsRequired();
+            e.Property(x => x.ProductName).HasColumnName("product_name").IsRequired();
+            e.Property(x => x.Sku).HasColumnName("sku").IsRequired();
+            e.Property(x => x.Unit).HasColumnName("unit").IsRequired();
+            e.Property(x => x.OrderedQty).HasColumnName("ordered_qty").IsRequired();
+            e.Property(x => x.EstimatedUnitCost).HasColumnName("estimated_unit_cost").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.LineTotal).HasColumnName("line_total").HasConversion(vndConverter).IsRequired();
+
+            e.HasOne(x => x.PurchaseOrder).WithMany(po => po.Items).HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => x.PurchaseOrderId).HasDatabaseName("idx_purchase_order_items_po");
         });
 
         modelBuilder.Entity<StockReceipt>(e =>
@@ -247,12 +331,15 @@ public sealed class MiniMartDbContext : DbContext
             e.Property(x => x.Id).HasColumnName("id").ValueGeneratedOnAdd();
             e.Property(x => x.ReceiptCode).HasColumnName("receipt_code").IsRequired();
             e.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
+            e.Property(x => x.PurchaseOrderId).HasColumnName("purchase_order_id");
+            e.Property(x => x.PurchaseOrderCode).HasColumnName("purchase_order_code");
             e.Property(x => x.SupplierName).HasColumnName("supplier_name").IsRequired();
             e.Property(x => x.TotalCost).HasColumnName("total_cost").HasConversion(vndConverter).IsRequired();
             e.Property(x => x.Note).HasColumnName("note").HasDefaultValue("").IsRequired();
             e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
 
             e.HasOne(x => x.Creator).WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.PurchaseOrder).WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.SetNull);
             e.HasIndex(x => x.ReceiptCode).IsUnique();
         });
 
@@ -326,6 +413,7 @@ public sealed class MiniMartDbContext : DbContext
             e.Property(x => x.IssueCode).HasColumnName("issue_code").IsRequired();
             e.Property(x => x.CreatedBy).HasColumnName("created_by").IsRequired();
             e.Property(x => x.IssueType).HasColumnName("issue_type").HasConversion<string>().IsRequired();
+            e.Property(x => x.SupplierName).HasColumnName("supplier_name");
             e.Property(x => x.TotalCost).HasColumnName("total_cost").HasConversion(vndConverter).IsRequired();
             e.Property(x => x.Note).HasColumnName("note").HasDefaultValue("").IsRequired();
             e.Property(x => x.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("datetime('now', 'localtime')").IsRequired();
@@ -349,6 +437,7 @@ public sealed class MiniMartDbContext : DbContext
             e.Property(x => x.Quantity).HasColumnName("quantity").IsRequired();
             e.Property(x => x.UnitCost).HasColumnName("unit_cost").HasConversion(vndConverter).IsRequired();
             e.Property(x => x.LineTotal).HasColumnName("line_total").HasConversion(vndConverter).IsRequired();
+            e.Property(x => x.Reason).HasColumnName("reason");
 
             e.HasOne(x => x.Issue).WithMany(i => i.Items).HasForeignKey(x => x.IssueId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);

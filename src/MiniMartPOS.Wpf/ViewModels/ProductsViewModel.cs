@@ -64,6 +64,15 @@ public sealed partial class ProductsViewModel : ObservableObject
     private string _newCategoryName = string.Empty;
 
     [ObservableProperty]
+    private string _newCategoryDescription = string.Empty;
+
+    [ObservableProperty]
+    private CategoryDto? _selectedCategoryForEdit;
+
+    [ObservableProperty]
+    private bool _showCategoryManager;
+
+    [ObservableProperty]
     private string? _errorMessage;
 
     [ObservableProperty]
@@ -72,6 +81,7 @@ public sealed partial class ProductsViewModel : ObservableObject
     public bool CanEditProducts => _session.HasExecuteAccess(AppFunction.PRODUCT_CATALOG);
     public bool IsEditing => EditingProductId.HasValue;
     public bool CanEditStockQty => CanEditProducts && !IsEditing;
+    public bool IsEditingCategory => SelectedCategoryForEdit is not null;
 
     public ObservableCollection<CategoryDto> FilterCategories { get; } = [];
     public ObservableCollection<CategoryDto> FormCategories { get; } = [];
@@ -247,6 +257,31 @@ public sealed partial class ProductsViewModel : ObservableObject
         }
     }
 
+    partial void OnSelectedCategoryForEditChanged(CategoryDto? value)
+    {
+        if (value is not null)
+        {
+            NewCategoryName = value.Name;
+            NewCategoryDescription = value.Description;
+        }
+        OnPropertyChanged(nameof(IsEditingCategory));
+    }
+
+    [RelayCommand]
+    private void ToggleCategoryManager()
+    {
+        ShowCategoryManager = !ShowCategoryManager;
+    }
+
+    [RelayCommand]
+    private void ResetCategoryForm()
+    {
+        SelectedCategoryForEdit = null;
+        NewCategoryName = string.Empty;
+        NewCategoryDescription = string.Empty;
+        OnPropertyChanged(nameof(IsEditingCategory));
+    }
+
     [RelayCommand]
     private async Task AddCategoryAsync()
     {
@@ -254,11 +289,43 @@ public sealed partial class ProductsViewModel : ObservableObject
         StatusMessage = null;
         try
         {
-            var cat = await _categoryService.CreateAsync(NewCategoryName);
-            NewCategoryName = string.Empty;
-            StatusMessage = $"Đã thêm danh mục \"{cat.Name}\"";
+            CategoryDto cat;
+            if (SelectedCategoryForEdit is not null)
+            {
+                cat = await _categoryService.UpdateAsync(
+                    SelectedCategoryForEdit.Id,
+                    new SaveCategoryRequest(NewCategoryName, NewCategoryDescription));
+                StatusMessage = $"Đã cập nhật danh mục \"{cat.Name}\"";
+            }
+            else
+            {
+                cat = await _categoryService.CreateAsync(NewCategoryName, NewCategoryDescription);
+                StatusMessage = $"Đã thêm danh mục \"{cat.Name}\"";
+            }
+
+            ResetCategoryForm();
             await LoadAsync();
             FormCategory = FormCategories.FirstOrDefault(c => c.Id == cat.Id);
+        }
+        catch (AppException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteCategoryAsync(CategoryDto? category)
+    {
+        var target = category ?? SelectedCategoryForEdit;
+        if (target is null) return;
+        ErrorMessage = null;
+        StatusMessage = null;
+        try
+        {
+            await _categoryService.DeleteAsync(target.Id);
+            StatusMessage = $"Đã xóa danh mục \"{target.Name}\"";
+            ResetCategoryForm();
+            await LoadAsync();
         }
         catch (AppException ex)
         {

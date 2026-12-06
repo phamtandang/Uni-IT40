@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MiniMartPOS.Core.Config;
 using MiniMartPOS.Core.DTOs;
 using MiniMartPOS.Core.Entities;
 using MiniMartPOS.Core.Security;
@@ -35,9 +36,11 @@ public sealed partial class PosViewModel : ObservableObject
     private readonly ICategoryService _categoryService;
     private readonly ICustomerService _customerService;
     private readonly IOrderService _orderService;
+    private readonly IStoreSettingsService _storeSettingsService;
     private readonly SessionContext _session;
 
     private List<ProductDto> _allProducts = [];
+    public StoreInfo CurrentStoreInfo { get; private set; } = StoreConfig.Default;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -104,12 +107,14 @@ public sealed partial class PosViewModel : ObservableObject
         ICategoryService categoryService,
         ICustomerService customerService,
         IOrderService orderService,
+        IStoreSettingsService storeSettingsService,
         SessionContext session)
     {
         _productService = productService;
         _categoryService = categoryService;
         _customerService = customerService;
         _orderService = orderService;
+        _storeSettingsService = storeSettingsService;
         _session = session;
     }
 
@@ -119,6 +124,16 @@ public sealed partial class PosViewModel : ObservableObject
         ErrorMessage = null;
         try
         {
+            try
+            {
+                var settings = await _storeSettingsService.GetAsync();
+                CurrentStoreInfo = settings.ToStoreInfo();
+            }
+            catch (AppException)
+            {
+                CurrentStoreInfo = StoreConfig.Default;
+            }
+
             if (_session.HasReadAccess(AppFunction.PRODUCT_CATALOG))
             {
                 var cats = await _categoryService.GetAllAsync();

@@ -28,6 +28,7 @@ public partial class PosView : UserControl
 
     private void HandleOrderCreated(CreateOrderResult result)
     {
-        App.OpenReceiptDialog(result.Order, result.PointsEarned, Window.GetWindow(this));
+        var store = (DataContext as PosViewModel)?.CurrentStoreInfo;
+        App.OpenReceiptDialog(result.Order, result.PointsEarned, Window.GetWindow(this), store);
     }
 }

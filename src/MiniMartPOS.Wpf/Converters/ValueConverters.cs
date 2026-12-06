@@ -254,3 +254,25 @@ public sealed class NavActiveBrushConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         Binding.DoNothing;
 }
+
+public sealed class PurchaseOrderStatusViConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is PurchaseOrderStatus st)
+        {
+            return st switch
+            {
+                PurchaseOrderStatus.DRAFT => "Nháp (DRAFT)",
+                PurchaseOrderStatus.APPROVED => "Đã duyệt (APPROVED)",
+                PurchaseOrderStatus.RECEIVED => "Đã nhập kho (RECEIVED)",
+                PurchaseOrderStatus.CANCELLED => "Đã hủy (CANCELLED)",
+                _ => st.ToString()
+            };
+        }
+        return string.Empty;
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        Binding.DoNothing;
+}

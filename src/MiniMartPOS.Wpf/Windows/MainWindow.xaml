@@ -76,7 +76,14 @@
                             Command="{Binding NavigateCommand}"
                             CommandParameter="{x:Static vm:NavSection.Products}" />
 
-                    <Button Content="Nghiệp vụ Kho (BM03–05)"
+                    <Button Content="Khách hàng thành viên"
+                            Style="{StaticResource NavMenuButton}"
+                            Background="{Binding ActiveSection, Converter={StaticResource NavActiveBrushConverter}, ConverterParameter=Customers}"
+                            Visibility="{Binding CanAccessCustomers, Converter={StaticResource BoolToVisibilityConverter}}"
+                            Command="{Binding NavigateCommand}"
+                            CommandParameter="{x:Static vm:NavSection.Customers}" />
+
+                    <Button Content="Nghiệp vụ Kho (BM02–05)"
                             Style="{StaticResource NavMenuButton}"
                             Background="{Binding ActiveSection, Converter={StaticResource NavActiveBrushConverter}, ConverterParameter=Inventory}"
                             Visibility="{Binding CanAccessInventory, Converter={StaticResource BoolToVisibilityConverter}}"
