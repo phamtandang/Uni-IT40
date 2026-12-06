@@ -1,0 +1,19 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+TestResults/
+*.db
+*.db-shm
+*.db-wal
+src/data/*.db*
+src/**/receipts/
+receipts/
+__pycache__/
+.DS_Store
+*.log
+
+# Exclude local academic docs & reports
+docs/
+
